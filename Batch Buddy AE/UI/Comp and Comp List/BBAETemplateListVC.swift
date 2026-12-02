@@ -549,7 +549,7 @@ struct BBAETemplateListMasterPane: View {
 			Text("Compositions")
 				.font(.system(size: 12, weight: .bold))
 				.foregroundColor(.secondary)
-				.left(nil)
+				.umLeft()
 				.padding(.horizontal, 12)
 				.padding(.top, 8)
 			
