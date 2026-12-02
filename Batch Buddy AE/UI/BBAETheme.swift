@@ -301,3 +301,90 @@ struct BBAEBanner: View {
 		.background (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).fill (color.opacity (0.12)))
 	}
 }
+
+// MARK: - Hosting
+
+import AppKit
+
+extension NSViewController {
+
+	/// Replaces the storyboard content with a SwiftUI root view pinned to the edges.
+	/// Storyboard outlets stay declared (so the nib still loads) but are no longer used.
+	func bbaeInstallRoot<V: View> (_ root: V, size: NSSize? = nil) {
+		view.subviews.forEach { $0.removeFromSuperview () }
+		let host = NSHostingView (rootView: root)
+		host.translatesAutoresizingMaskIntoConstraints = false
+		view.addSubview (host)
+		NSLayoutConstraint.activate ([
+			host.leadingAnchor.constraint (equalTo: view.leadingAnchor),
+			host.trailingAnchor.constraint (equalTo: view.trailingAnchor),
+			host.topAnchor.constraint (equalTo: view.topAnchor),
+			host.bottomAnchor.constraint (equalTo: view.bottomAnchor)
+		])
+		if let size {
+			preferredContentSize = size
+			view.setFrameSize (size)
+			view.window?.setContentSize (size)
+		}
+	}
+}
+
+/// Drop zone for a single file, with click-to-choose. Used by sheets that take a file.
+struct BBAEFileDropZone: View {
+	let title: String
+	let fileName: String?
+	let icon: String
+	let allowedExtensions: [String]
+	let onFile: (URL) -> Void
+
+	@State private var isTargeted = false
+
+	var body: some View {
+		VStack (spacing: 8) {
+			Image (systemName: fileName == nil ? icon : "checkmark.circle.fill")
+				.font (.system (size: 26, weight: .light))
+				.foregroundColor (fileName == nil ? .secondary : BBAETheme.success)
+			Text (fileName ?? title)
+				.font (.system (size: 12, weight: fileName == nil ? .regular : .semibold))
+				.foregroundColor (fileName == nil ? .secondary : .primary)
+				.lineLimit (1)
+				.truncationMode (.middle)
+			if fileName == nil {
+				Text ("or click to choose")
+					.font (.system (size: 11))
+					.foregroundColor (.secondary)
+			}
+		}
+		.padding (16)
+		.frame (maxWidth: .infinity, minHeight: 120)
+		.background (RoundedRectangle (cornerRadius: BBAETheme.cardRadius)
+			.fill (isTargeted ? Color.accentColor.opacity (0.12) : BBAETheme.cardBackground))
+		.overlay (RoundedRectangle (cornerRadius: BBAETheme.cardRadius)
+			.stroke (isTargeted ? Color.accentColor : BBAETheme.hairline,
+					 style: StrokeStyle (lineWidth: isTargeted ? 2 : 1, dash: [5, 3])))
+		.contentShape (Rectangle ())
+		.onTapGesture { choose () }
+		.onDrop (of: [.fileURL], isTargeted: $isTargeted) { providers in
+			guard let provider = providers.first else { return false }
+			_ = provider.loadObject (ofClass: URL.self) { url, _ in
+				guard let url, accepts (url) else { return }
+				DispatchQueue.main.async { onFile (url) }
+			}
+			return true
+		}
+	}
+
+	private func accepts (_ url: URL) -> Bool {
+		allowedExtensions.isEmpty || allowedExtensions.contains (url.pathExtension.lowercased ())
+	}
+
+	private func choose () {
+		let panel = NSOpenPanel ()
+		panel.canChooseFiles = true
+		panel.canChooseDirectories = false
+		panel.allowsMultipleSelection = false
+		if panel.runModal () == .OK, let url = panel.url, accepts (url) {
+			onFile (url)
+		}
+	}
+}

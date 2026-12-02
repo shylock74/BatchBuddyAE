@@ -281,8 +281,8 @@ class BBAETemplateListVC :	UMViewController, ObservableObject {
 		setupTemplateListTable ()
 		tblCompList?.reloadData ()
 		
-		tblCompList?.addRoundedBackground (color: NSColor (deviceWhite: 0.15, alpha: 1))
-		tblCompFieldList?.addRoundedBackground (color: NSColor (deviceWhite: 0.15, alpha: 1))
+		tblCompList?.addRoundedBackground (color: NSColor.clear)
+		tblCompFieldList?.addRoundedBackground (color: NSColor.clear)
 	}
 	
 	override func loaded () {
@@ -314,10 +314,10 @@ class BBAETemplateListVC :	UMViewController, ObservableObject {
 									viewControllerId: Self.storyboardId,
 									storyboardName: Self.storyboardName,
 									bundle: nil,
-									windowTitle: "\(bbaeProject.name) Template List",
-									minWidth: 780,
-									maxWidth: 780,
-									minHeight: 540,
+									windowTitle: "\(bbaeProject.name) — Comp Templates",
+									minWidth: 820,
+									maxWidth: 1600,
+									minHeight: 600,
 									maxHeight: nil) { vc in
 			guard let vc = vc as? Self else { return }
 			vc.project = bbaeProject
@@ -508,35 +508,28 @@ struct BBAETemplateListView : View {
 	@ObservedObject var vc: BBAETemplateListVC
 	
 	var body: some View {
-		VStack(spacing: 0) {
+		VStack (spacing: 0) {
+			BBAESheetHeader (icon: "film.stack",
+							 title: "Comp Templates",
+							 subtitle: "Each comp template maps After Effects layers to record fields.")
 			HSplitView {
-				// Master Pane (Left Column)
-				BBAETemplateListMasterPane(vc: vc)
-					.frame(minWidth: 220, maxWidth: 300)
-				
-				// Detail Pane (Right Column)
-				BBAETemplateListDetailPane(vc: vc)
-					.frame(minWidth: 440)
+				BBAETemplateListMasterPane (vc: vc)
+					.frame (minWidth: 220, idealWidth: 250, maxWidth: 320)
+				BBAETemplateListDetailPane (vc: vc)
+					.frame (minWidth: 460)
 			}
-			.padding(.bottom, 8)
-			
-			Divider()
-			
-			// Bottom Bar (Cancel / OK)
-			HStack {
-				Spacer()
-				UMUIMiniButton("Cancel", style: .gray) {
-					vc.btnCancelPressed(vc)
-				}
-				UMUIMiniButton("OK", style: .accent) {
-					vc.btnOkPressed(vc)
-				}
-			}
-			.padding(.horizontal, 16)
-			.padding(.vertical, 8)
-			.background(Color.mildDarkGray)
+			BBAESheetFooter (doneTitle: "OK",
+							 onCancel: { [weak vc] in
+								 guard let vc else { return }
+								 vc.btnCancelPressed (vc)
+							 },
+							 onDone: { [weak vc] in
+								 guard let vc else { return }
+								 vc.btnOkPressed (vc)
+							 })
 		}
-		.background(Color.darkGray)
+		.background (BBAETheme.windowBackground)
+		.tint (.accentColor)
 	}
 }
 
@@ -544,245 +537,218 @@ struct BBAETemplateListMasterPane: View {
 	@ObservedObject var vc: BBAETemplateListVC
 	
 	var body: some View {
-		VStack(spacing: 8) {
-			// Title/Header
-			Text("Compositions")
-				.font(.system(size: 12, weight: .bold))
-				.foregroundColor(.secondary)
-				.umLeft()
-				.padding(.horizontal, 12)
-				.padding(.top, 8)
-			
-			// Template List Table View
+		VStack (spacing: 0) {
+			BBAESidebarCaption ("Comps")
 			if let scrollView = vc.strongScrollViewCompList {
-				TableViewContainer(scrollView: scrollView)
+				TableViewContainer (scrollView: scrollView)
+					.padding (.horizontal, 6)
 			} else {
 				Color.clear
 			}
-			
-			// Master Toolbar
-			HStack(spacing: 8) {
-				UMUIMiniButton("Add", systemImage: "plus", style: .gray) {
-					vc.btAddTemplate(vc)
+			BBAEHairline ()
+			HStack (spacing: 4) {
+				UMUIIconButton ("plus", help: "Add a comp template") { [weak vc] in
+					guard let vc else { return }
+					vc.btAddTemplate (vc)
 				}
-				.fixedSize(horizontal: true, vertical: false)
-				
-				UMUIMiniButton("Import", systemImage: "square.and.arrow.down", style: .gray) {
-					vc.btnImportCompTemplatePressed(vc)
+				UMUIIconButton ("square.and.arrow.down", help: "Import a comp template") { [weak vc] in
+					guard let vc else { return }
+					vc.btnImportCompTemplatePressed (vc)
 				}
-				.fixedSize(horizontal: true, vertical: false)
-				
-				Spacer()
+				Spacer ()
 			}
-			.padding(.horizontal, 12)
-			.padding(.bottom, 8)
+			.padding (.horizontal, 8)
+			.padding (.vertical, 6)
 		}
+		.background (BBAETheme.windowBackground)
 	}
 }
 
 struct BBAETemplateListDetailPane: View {
 	@ObservedObject var vc: BBAETemplateListVC
 	
+	private let labelWidth = BBAETheme.sheetLabelWidth
+	
 	var body: some View {
-		VStack(spacing: 0) {
+		VStack (spacing: 0) {
 			if let comp = vc.currentSelectedComp {
 				ScrollView {
-					VStack(spacing: 12) {
-						// Header Card (Grouped Settings)
-						VStack(spacing: 10) {
-							HStack(spacing: 10) {
-								UMUITextField(
-									label: "Name",
-									placeholder: "Template Name",
-									value: Binding(
-										get: { comp.name },
-										set: { newValue in
-											comp.name = newValue
-											vc.tblCompList?.reloadDataInMainThread()
-											vc.project.save()
-											vc.project.notifyUpdate()
-										}
-									)
-								)
-								
-								HStack(spacing: 4) {
-									UMUITextField(
-										label: "Short Name",
-										placeholder: "Short Name",
-										value: Binding(
-											get: { comp.shortName },
-											set: { newValue in
-												comp.shortName_ = newValue
-												vc.project.save()
-												vc.project.notifyUpdate()
-												vc.checkDuplicateShortName()
-											}
-										)
-									)
-									
-									if vc.isShortNameDuplicate {
-										Image(systemName: "exclamationmark.triangle.fill")
-											.foregroundColor(.yellow)
-											.help("Duplicate short name warning")
-									}
+					VStack (alignment: .leading, spacing: 6) {
+						UMUISubheading ("Comp", topPadding: 0)
+						UMUILabeledRow ("Name", labelWidth: labelWidth) {
+							UMUITextField (placeholder: "Comp name",
+										   value: Binding (
+											get: { comp.name },
+											set: { [weak vc] newValue in
+												comp.name = newValue
+												vc?.tblCompList?.reloadDataInMainThread ()
+												vc?.project.save ()
+												vc?.project.notifyUpdate ()
+											}),
+										   labelWidth: 0)
+						}
+						UMUILabeledRow ("Short Name", labelWidth: labelWidth) {
+							HStack (spacing: 6) {
+								UMUITextField (placeholder: "Used in file names",
+											   value: Binding (
+												get: { comp.shortName },
+												set: { [weak vc] newValue in
+													comp.shortName_ = newValue
+													vc?.project.save ()
+													vc?.project.notifyUpdate ()
+													vc?.checkDuplicateShortName ()
+												}),
+											   labelWidth: 0)
+								if vc.isShortNameDuplicate {
+									Image (systemName: "exclamationmark.triangle.fill")
+										.foregroundColor (BBAETheme.warning)
+										.help ("Another comp uses the same short name")
 								}
 							}
-							
-							HStack {
-								UMUIMiniSwitch(
-									"Group of Templates",
-									isOn: Binding(
-										get: { comp.isGroup ?? false },
-										set: { newValue in
-											comp.isGroup = newValue
-											vc.setupNumberOfTemplatesLabel()
-											vc.project.notifyUpdate()
-										}
-									)
-								)
-								
+						}
+						UMUILabeledRow ("Group", labelWidth: labelWidth) {
+							HStack (spacing: 8) {
+								UMUIMiniSwitch ("", isOn: Binding (
+									get: { comp.isGroup ?? false },
+									set: { [weak vc] newValue in
+										comp.isGroup = newValue
+										vc?.setupNumberOfTemplatesLabel ()
+										vc?.project.notifyUpdate ()
+									}))
+									.fixedSize ()
 								if comp.isGroup == true {
-									Spacer()
-									Text("\(comp.compGroupList?.count ?? 0) templates in group")
-										.font(.system(size: 11, weight: .semibold))
-										.foregroundColor(.secondary)
-									
-									UMUIMiniButton("Group List", systemImage: "list.bullet.indent", style: .gray) {
-										vc.btnTemplateGroupListPressed(vc)
+									Text ("\(comp.compGroupList?.count ?? 0) comps")
+										.font (.system (size: 11).monospacedDigit ())
+										.foregroundColor (.secondary)
+									UMUIMiniButton ("Edit Group", systemImage: "list.bullet.indent", style: .gray) { [weak vc] in
+										guard let vc else { return }
+										vc.btnTemplateGroupListPressed (vc)
 									}
-									.fixedSize(horizontal: true, vertical: false)
+									.fixedSize ()
 								}
+								Spacer ()
+								UMUIPopoverInfo ("Groups", icon: "square.stack.3d.up", text: "A group renders several comps from the same record, one after the other.")
 							}
-							
-							// Override Render Folder
-							if comp.mediaInFieldList == true {
-								Divider()
-								HStack {
-									UMUIMiniSwitch(
-										"Override Render Folder",
-										isOn: Binding(
-											get: { comp.overrideRenderFolder.override ?? false },
-											set: { newValue in
-												comp.overrideRenderFolder.override = newValue
-												vc.project.notifyUpdate()
-											}
-										)
-									)
-									
+						}
+						
+						if comp.mediaInFieldList == true {
+							UMUILabeledRow ("Render Folder", labelWidth: labelWidth) {
+								HStack (spacing: 8) {
+									UMUIMiniSwitch ("", isOn: Binding (
+										get: { comp.overrideRenderFolder.override ?? false },
+										set: { [weak vc] newValue in
+											comp.overrideRenderFolder.override = newValue
+											vc?.project.notifyUpdate ()
+										}))
+										.fixedSize ()
 									if comp.overrideRenderFolder.override == true {
-										Spacer()
-										Text("Same folder as:")
-											.font(.system(size: 11))
-											.foregroundColor(.secondary)
-										Picker("", selection: Binding(
+										Text ("Same as")
+											.font (.system (size: 11))
+											.foregroundColor (.secondary)
+										Picker ("", selection: Binding (
 											get: { comp.overrideRenderFolder.mediaFieldId },
-											set: { newValue in
+											set: { [weak vc] newValue in
 												comp.overrideRenderFolder.mediaFieldId = newValue
-												vc.project.notifyUpdate()
+												vc?.project.notifyUpdate ()
+											})) {
+											ForEach (comp.mediaFieldList, id: \.id) { field in
+												Text (field.fieldName).tag (field.id)
 											}
-										)) {
-											ForEach(comp.mediaFieldList, id: \.id) { field in
-												Text(field.fieldName).tag(field.id)
-											}
-											Text("Not Set").tag("")
+											Text ("Not Set").tag ("")
 										}
-										.pickerStyle(MenuPickerStyle())
-										.frame(width: 140)
+										.labelsHidden ()
+										.pickerStyle (.menu)
+										.controlSize (.small)
+										.frame (maxWidth: 180)
+									} else {
+										Text ("Project output folder")
+											.font (.system (size: 11))
+											.foregroundColor (.secondary)
 									}
+									Spacer ()
 								}
-							}
-							
-							Divider()
-							
-							HStack {
-								UMUIMiniButton(
-									"Custom AE Project" + (comp.customAEProjectUrl != nil ? " (YES)" : ""),
-									style: comp.customAEProjectUrl != nil ? .accent : .gray
-								) {
-									vc.btncustomAERenderPressed(vc)
-								}
-								.fixedSize(horizontal: true, vertical: false)
-								Spacer()
 							}
 						}
-						.padding(12)
-						.background(UMUIBoxView(cornerRadius: 8, borderWidth: 1, foreColor: .mildDarkGray))
-						.padding(.horizontal, 16)
-						.padding(.top, 12)
 						
-						// Fields List Title
+						UMUILabeledRow ("AE Project", labelWidth: labelWidth) {
+							HStack (spacing: 8) {
+								Text (comp.customAEProjectUrl?.lastPathComponent ?? "Project default")
+									.font (.system (size: 11))
+									.foregroundColor (comp.customAEProjectUrl == nil ? .secondary : .primary)
+									.lineLimit (1)
+									.truncationMode (.middle)
+								Spacer ()
+								UMUIMiniButton ("Custom…", style: comp.customAEProjectUrl != nil ? .accent : .gray) { [weak vc] in
+									guard let vc else { return }
+									vc.btncustomAERenderPressed (vc)
+								}
+								.fixedSize ()
+							}
+						}
+						
 						HStack {
-							Text("Template Fields & Variables")
-								.font(.system(size: 12, weight: .bold))
-								.foregroundColor(.secondary)
-							Spacer()
+							UMUISubheading ("Fields")
+							Spacer ()
 						}
-						.padding(.horizontal, 16)
-						
-						// Fields List Scroll View
 						if let scrollView = vc.strongScrollViewFieldList {
-							TableViewContainer(scrollView: scrollView)
-								.frame(height: 260)
-								.padding(.horizontal, 16)
+							TableViewContainer (scrollView: scrollView)
+								.frame (minHeight: 260)
+								.background (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).fill (BBAETheme.cardBackground))
+								.overlay (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).stroke (BBAETheme.hairline, lineWidth: 1))
 						}
-						
-						// Fields Action Toolbar
-						HStack(spacing: 8) {
-							// Native SwiftUI Menu for Adding Fields
+						HStack (spacing: 6) {
 							Menu {
-								Button("Text") { vc.addItem(tag: 0) }
-								Button("Long Text") { vc.addItem(tag: 7) }
-								Button("Checkbox") { vc.addItem(tag: 8) }
-								Button("Color Fill") { vc.addItem(tag: 3) }
-								Button("Numeric Value") { vc.addItem(tag: 5) }
-								Button("Image") { vc.addItem(tag: 1) }
-								Button("Video") { vc.addItem(tag: 2) }
-								Button("Audio") { vc.addItem(tag: 4) }
-								Button("Vector (AI)") { vc.addItem(tag: 6) }
-								Button("Record ID") { vc.addItem(tag: 9) }
+								Button ("Text") { vc.addItem (tag: 0) }
+								Button ("Long Text") { vc.addItem (tag: 7) }
+								Button ("Checkbox") { vc.addItem (tag: 8) }
+								Button ("Color Fill") { vc.addItem (tag: 3) }
+								Button ("Numeric Value") { vc.addItem (tag: 5) }
+								Divider ()
+								Button ("Image") { vc.addItem (tag: 1) }
+								Button ("Video") { vc.addItem (tag: 2) }
+								Button ("Audio") { vc.addItem (tag: 4) }
+								Button ("Vector (AI)") { vc.addItem (tag: 6) }
+								Divider ()
+								Button ("Record ID") { vc.addItem (tag: 9) }
 							} label: {
-								HStack(spacing: 4) {
-									Image(systemName: "plus")
-									Text("Add Field")
-								}
+								Label ("Add Field", systemImage: "plus")
 							}
-							.fixedSize(horizontal: true, vertical: false)
-							
-							UMUIMiniButton("Settings", systemImage: "gearshape", style: .gray) {
-								vc.btnTemplateSettingsPressed(vc)
+							.menuStyle (.borderlessButton)
+							.controlSize (.small)
+							.fixedSize ()
+							Spacer ()
+							UMUIMiniButton ("Comp Settings", systemImage: "gearshape", style: .gray) { [weak vc] in
+								guard let vc else { return }
+								vc.btnTemplateSettingsPressed (vc)
 							}
-							.fixedSize(horizontal: true, vertical: false)
-							
-							UMUIMiniButton("Export", systemImage: "square.and.arrow.up", style: .gray) {
-								vc.btnExportCompTemplatePressed(vc)
+							.fixedSize ()
+							UMUIMiniButton ("Export", systemImage: "square.and.arrow.up", style: .gray) { [weak vc] in
+								guard let vc else { return }
+								vc.btnExportCompTemplatePressed (vc)
 							}
-							.fixedSize(horizontal: true, vertical: false)
-							
-							Spacer()
+							.fixedSize ()
 						}
-						.padding(.horizontal, 16)
-						.padding(.bottom, 12)
+						.padding (.top, 4)
 					}
+					.padding (16)
 				}
 			} else {
-				VStack {
-					Spacer()
-					Image(systemName: "doc.text.magnifyingglass")
-						.font(.system(size: 40))
-						.foregroundColor(.secondary)
-					UMUIVSpacer(8)
-					Text("Select a Template to Edit")
-						.font(.system(size: 13, weight: .semibold))
-						.foregroundColor(.secondary)
-					Spacer()
+				UMUIEmptyStateView (systemImage: "film.stack",
+									title: "No Comp Selected",
+									message: "Select a comp on the left, or add one to map your After Effects layers.",
+									actionTitle: "Add Comp") { [weak vc] in
+					guard let vc else { return }
+					vc.btAddTemplate (vc)
 				}
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
+				.frame (maxWidth: .infinity, maxHeight: .infinity)
 			}
 		}
+		.background (BBAETheme.contentBackground)
 	}
 }
 
 // MARK: - Table View Container Representable
+
 
 struct TableViewContainer: NSViewRepresentable {
 	let scrollView: NSScrollView

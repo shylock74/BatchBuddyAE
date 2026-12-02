@@ -7,6 +7,8 @@
 
 import Cocoa
 import UMOmniaFramework
+import SwiftUI
+import UMUIControls
 
 
 class BBAECompCustomAERenderVC :	UMViewController {
@@ -23,26 +25,16 @@ class BBAECompCustomAERenderVC :	UMViewController {
 	var comp :		BBAEComp!
 	
 
-	// MARK: - Display
-	func displaylabel () {
-		let s = comp.customAEProjectUrl?.lastPathComponent ?? "Drag Here AE Project"
-		lblCustomAErender.setValue (s)
-	}
-	
-	func setupArea () {
-		drgArea.setup ()
-		drgArea.atUrlDrag { [weak self] urlList in
-			guard let url = urlList.first else { return }
-			guard url.pathExtension.lowercased () == "aep" else { return }
-			self?.comp.customAEProjectUrl = url
-			self?.project.save ()
-			self?.displaylabel ()
-		}
-	}
-	
 	func displayData () {
-		displaylabel ()
-		setupArea ()
+		guard !rootInstalled else { return }
+		rootInstalled = true
+		bbaeInstallRoot (BBAECompCustomAERenderView (vc: self), size: NSSize (width: 460, height: 330))
+	}
+	private var rootInstalled = false
+	
+	func setCustomProject (_ url: URL?) {
+		comp.customAEProjectUrl = url
+		project.save ()
 	}
 	
 	// MARK: - View Cycle
@@ -75,8 +67,49 @@ class BBAECompCustomAERenderVC :	UMViewController {
 	}
 	
 	@IBAction func btnClearPressed (_ sender: Any) {
-		comp.customAEProjectUrl = nil
-		displayData ()
-		project.save ()
+		setCustomProject (nil)
+	}
+}
+
+
+// MARK: - SwiftUI
+
+struct BBAECompCustomAERenderView: View {
+	let vc: BBAECompCustomAERenderVC
+	@State private var fileName: String?
+
+	init (vc: BBAECompCustomAERenderVC) {
+		self.vc = vc
+		_fileName = State (initialValue: vc.comp.customAEProjectUrl?.lastPathComponent)
+	}
+
+	var body: some View {
+		VStack (spacing: 0) {
+			BBAESheetHeader (icon: "doc.badge.gearshape",
+							 title: "Custom AE Project",
+							 subtitle: "Render \(vc.comp.name) from a different After Effects project.")
+			BBAEFileDropZone (title: "Drop an After Effects project (.aep)",
+							  fileName: fileName,
+							  icon: "square.and.arrow.down",
+							  allowedExtensions: ["aep"]) { [weak vc] url in
+				vc?.setCustomProject (url)
+				fileName = url.lastPathComponent
+			}
+			.padding (16)
+			Spacer (minLength: 0)
+			BBAESheetFooter (onDone: { [weak vc] in
+				guard let vc else { return }
+				vc.btnOkPressed (vc)
+			}) {
+				if fileName != nil {
+					UMUICapsuleButton ("Use Project Default", style: .gray, size: .normal) { [weak vc] in
+						vc?.setCustomProject (nil)
+						fileName = nil
+					}
+				}
+			}
+		}
+		.background (BBAETheme.windowBackground)
+		.tint (.accentColor)
 	}
 }

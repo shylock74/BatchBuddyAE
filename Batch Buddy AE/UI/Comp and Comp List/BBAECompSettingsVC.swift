@@ -7,6 +7,8 @@
 
 import Cocoa
 import UMOmniaFramework
+import SwiftUI
+import UMUIControls
 
 class BBAECompSettingsVC :	UMViewController {
 	
@@ -85,11 +87,14 @@ class BBAECompSettingsVC :	UMViewController {
 	}
 	
 	func displayData () {
-		lblTemplateSettings.stringValue = "Template \(comp.name) Settings:"
-		setupRenderSettings ()
-		setupOutputModule ()
-		setupRenderSingleFrame ()
+		guard !rootInstalled else { return }
+		rootInstalled = true
+		bbaeInstallRoot (BBAECompSettingsView (vc: self), size: NSSize (width: 520, height: 300))
 	}
+	private var rootInstalled = false
+	
+	var renderSettingTitles: [String] { settings.aeRenderSettingList?.map { $0.title } ?? [] }
+	var notSetTitle: String { kNotSet }
 	
 	// MARK: - View Cycle
 	override func willAppear () {
@@ -97,7 +102,6 @@ class BBAECompSettingsVC :	UMViewController {
 	}
 	
 	override func loaded () {
-		//		setupTableList ()
 	}
 	
 	override func willDisppear () {
@@ -152,4 +156,95 @@ class BBAECompSettingsVC :	UMViewController {
 	//	@IBAction func btnCancelPressed(_ sender: Any) {
 	//		close ()
 	//	}
+}
+
+
+// MARK: - SwiftUI
+
+struct BBAECompSettingsView: View {
+	let vc: BBAECompSettingsVC
+	@State private var renderSetting: String
+	@State private var outputModule: String
+	@State private var singleFrame: Bool
+	@State private var frame: String
+
+	private let labelWidth = BBAETheme.sheetLabelWidth
+
+	init (vc: BBAECompSettingsVC) {
+		self.vc = vc
+		_renderSetting = State (initialValue: vc.comp.defaultRenderSettingId ?? vc.notSetTitle)
+		_outputModule = State (initialValue: vc.comp.defaultOutputModuleId ?? "*")
+		_singleFrame = State (initialValue: vc.comp.renderSingleFrame ?? false)
+		_frame = State (initialValue: String (vc.comp.frameToRender ?? 0))
+	}
+
+	var body: some View {
+		VStack (spacing: 0) {
+			BBAESheetHeader (icon: "gearshape", title: "Comp Settings", subtitle: vc.comp.name)
+			VStack (alignment: .leading, spacing: 8) {
+				UMUILabeledRow ("Render Settings", labelWidth: labelWidth) {
+					Picker ("", selection: Binding (get: { renderSetting },
+													set: { [weak vc] val in
+														renderSetting = val
+														vc?.comp.defaultRenderSettingId = val
+														vc?.project.save ()
+														vc?.settings.save ()
+													})) {
+						ForEach (vc.renderSettingTitles, id: \.self) { Text ($0).tag ($0) }
+						Divider ()
+						Text (vc.notSetTitle).tag (vc.notSetTitle)
+					}
+					.labelsHidden ().pickerStyle (.menu).controlSize (.small)
+				}
+				UMUILabeledRow ("Output Module", labelWidth: labelWidth) {
+					Picker ("", selection: Binding (get: { outputModule },
+													set: { [weak vc] val in
+														outputModule = val
+														vc?.comp.defaultOutputModuleId = val
+														vc?.project.save ()
+														vc?.settings.save ()
+													})) {
+						ForEach (vc.settings.aeOutputModuleList ?? [], id: \.id) { Text ($0.title).tag ($0.id) }
+						Divider ()
+						Text (vc.notSetTitle).tag ("*")
+					}
+					.labelsHidden ().pickerStyle (.menu).controlSize (.small)
+				}
+				UMUILabeledRow ("Single Frame", labelWidth: labelWidth) {
+					HStack (spacing: 8) {
+						UMUIMiniSwitch ("", isOn: Binding (get: { singleFrame },
+															set: { [weak vc] val in
+																singleFrame = val
+																vc?.comp.renderSingleFrame = val
+															}))
+							.fixedSize ()
+						if singleFrame {
+							Text ("Frame")
+								.font (.system (size: 11))
+								.foregroundColor (.secondary)
+							UMUITextField (placeholder: "0",
+										   value: Binding (get: { frame },
+														   set: { [weak vc] val in
+															   frame = val
+															   vc?.comp.frameToRender = Int (val)
+														   }),
+										   labelWidth: 0)
+								.font (.system (size: 11).monospacedDigit ())
+								.frame (width: 80)
+						}
+						Spacer ()
+						UMUIPopoverInfo ("Single Frame", icon: "photo", text: "Render only one frame of the comp, as a still image.")
+					}
+				}
+			}
+			.padding (16)
+			Spacer (minLength: 0)
+			BBAESheetFooter (onDone: { [weak vc] in
+				guard let vc else { return }
+				vc.btnOkPressed (vc)
+			})
+		}
+		.background (BBAETheme.windowBackground)
+		.tint (.accentColor)
+	}
 }

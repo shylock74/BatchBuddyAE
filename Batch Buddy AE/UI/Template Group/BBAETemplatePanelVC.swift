@@ -7,8 +7,10 @@
 
 import Cocoa
 import UMOmniaFramework
+import SwiftUI
+import UMUIControls
 
-class BBAETemplatePanelVC :	UMViewController {
+class BBAETemplatePanelVC :	UMViewController, ObservableObject {
 	
 	static let storyboardId = 	"BBAETemplatePanelVC"
 	static let storyboardName =	"BBAETemplatePanel"
@@ -45,83 +47,16 @@ class BBAETemplatePanelVC :	UMViewController {
 	}
 	
 	// MARK: - Display
-	func populateTemplate () {
-		popTemplate.clear ()
-		for template in project.compList {
-			popTemplate.addItem (title: template.name,
-									 value: template.id)
-		}
-		popTemplate.setValueAsString (value: project.compList.first?.id ?? "*")
-		popTemplate.userSelectedCallback = { [weak self] value in
-			guard let valueS = value as? String else { return }
-			self?.searchTemplate = valueS
-			self?.performSearch ()
-		}
-	}
-	
-	func populateLabels () {
-		XMain.execute { [weak self] in
-			guard let self = self else { return }
-			self.labels.forEach { $0.removeFromSuperview () }
-			self.labels = []
-			guard let template = (self.project.compList.first { $0.id == self.searchTemplate }) else { return }
-			var x : CGFloat = 8 + BBAETemplatePanelRow.buttonWidth + BBAETemplatePanelRow.fieldSeparation
-			var w :	CGFloat = 0
-			for item in template.fieldList {
-				let label = NSTextField (labelWithString: item.fieldName)
-				switch item.type {
-					
-					case .text:
-						w = BBAETemplatePanelRow.textFieldWidth
-									case .longText:
-										w = BBAETemplatePanelRow.longTextFieldWidth
-					//				case .colorFill:
-					//					<#code#>
-					case .image,
-						 .video,
-						 .audio,
-						 .vectorAI:
-						w = BBAETemplatePanelRow.urlFieldWidth
-					case .numericValue:
-						w = BBAETemplatePanelRow.numericFieldWidth
-					default: break
-				}
-				let f = CGRect (origin: CGPoint (x: self.lblPlaceholderLabel.frame.origin.x + x,
-												 y: self.lblPlaceholderLabel.frame.origin.y),
-								size: CGSize (width: w,
-											  height: self.lblPlaceholderLabel.frame.height))
-				label.frame = f
-				label.textColor =  NSColor (cgColor: self.foreColor)
-				label.font = NSFont.systemFont (ofSize: 10)
-				self.view.addSubview (label)
-				self.labels.append (label)
-				x += w + BBAETemplatePanelRow.fieldSeparation
-				UMConstraints.alignBottoms (label, self.lblPlaceholderLabel)
-			}
-		}
-	}
-	
-	func setupSearch () {
-		searchTemplate = project.compList.first?.id ?? "*"
-		srcSearch.searchTextChanged = { text in
-			self.searchText = text
-			self.performSearch ()
-		}
-	}
+	@Published var refreshId = UUID ()
+	private var rootInstalled = false
 	
 	func setWindowTitle () {
-		guard let template = selectedComp else {
-			windowTitle = "Template"
-			return
-		}
-		windowTitle = template.name
+		windowTitle = selectedComp.map { "Template Panel — \($0.name)" } ?? "Template Panel"
 	}
 	
-	func displayData () {
-		lblPlaceholderLabel.isHidden = true
-		setupSearch ()
-		populateTemplate ()
-		setWindowTitle ()
+	func selectComp (_ id: String) {
+		searchTemplate = id
+		updateLiveData ()
 	}
 	
 	// MARK: - Observer
@@ -129,50 +64,24 @@ class BBAETemplatePanelVC :	UMViewController {
 		project.observeUpdate { [weak self] in
 			self?.updateLiveData ()
 		}
-//		UMNotify.observeString (keyword: project.statusUpdateKey) { [weak self] status in
-//			self?.lblStatus.setValue (status)
-//		}
 	}
 	
 	// MARK: - View Cycle
 	override func willAppear () {
-		setupTable ()
-		displayData ()
-		populateLabels ()
-		tblList.reloadData ()
+		guard !rootInstalled else { return }
+		rootInstalled = true
+		searchTemplate = project.compList.first?.id ?? "*"
+		bbaeInstallRoot (BBAETemplatePanelView (vc: self))
+		setWindowTitle ()
 		setupObservers ()
 	}
 	
-	func registerTableCells () {
-		BBAETemplatePanelRow.register (tblList)
-	}
-	
 	func updateLiveData () {
-		populateLabels ()
-		tblList.reloadDataInMainThread ()
-		setWindowTitle ()
-	}
-	
-	func setupTable () {
-		tblList.rowCount = {
-			self.itemFoundList ().count
-		}
-		tblList.registerCell (cellId: "BBAETemplatePanelRow")
-		tblList.cellHandler = { [self] row in
-			BBAETemplatePanelRow.getCell (tblList,
-										  instance: itemFoundList () [row],
-										  project: project,
-										  delegate: self)
-		}
-		tblList.cellHeight = { [self] row in
-			28
+		XMain.execute { [weak self] in
+			self?.refreshId = UUID ()
+			self?.setWindowTitle ()
 		}
 	}
-	
-//	override func loaded () {
-//		setupTableList ()
-//	}
-	
 	
 	// MARK: - Show
 	static func showWindow (project :	BBAEProject) {
@@ -182,7 +91,10 @@ class BBAETemplatePanelVC :	UMViewController {
 										storyboardName: Self.storyboardName,
 										bundle: nil,
 										windowTitle: "Template Panel",
-										disableResize: false) { vc in
+										disableResize: false,
+										minWidth: 720,
+										maxWidth: 4000,
+										minHeight: 420) { vc in
 				guard let vc = vc as? Self else { return }
 				vc.project = project
 			}
@@ -203,8 +115,8 @@ class BBAETemplatePanelVC :	UMViewController {
 		let newItem = BBAERecord (comp: comp)
 		project.recordList.append (newItem)
 		project.save ()
+		project.notifyUpdate ()
 		updateLiveData ()
-		tblList.scroll (toRow: project.recordList.count - 1)
 	}
 }
 
@@ -296,8 +208,8 @@ extension BBAETemplatePanelVC :BBAERecordCellDelegate {
 	func duplicateRecord (_ id: String) {
 		project.duplicateItem (id)
 		project.save ()
+		project.notifyUpdate ()
 		updateLiveData ()
-		tblList.scroll (toRow: project.recordList.count - 1)
 	}
 }
 
@@ -306,7 +218,6 @@ extension BBAETemplatePanelVC :	NSTextDelegate,
 								   NSSearchFieldDelegate {
 	
 	func performSearch () {
-		searchText = srcSearch.stringValue
 		Queue.execute { [self] in
 			searchQueue.perform {
 				updateLiveData ()
@@ -328,5 +239,213 @@ extension BBAETemplatePanelVC :	NSTextDelegate,
 	
 	func searchFieldDidEndSearching (_ sender: NSSearchField) {
 		performSearch ()
+	}
+}
+
+
+// MARK: - SwiftUI
+
+/// Spreadsheet-style editor: one row per record of the chosen comp, one column per field.
+struct BBAETemplatePanelView: View {
+	@ObservedObject var vc: BBAETemplatePanelVC
+
+	static let openWidth: CGFloat =		28
+	static let spacing: CGFloat =		8
+
+	static func width (for type: BBAECompField.FieldType) -> CGFloat? {
+		switch type {
+			case .text:								return 200
+			case .longText:							return 160
+			case .numericValue:						return 84
+			case .image, .video, .audio, .vectorAI:	return 180
+			default:								return nil
+		}
+	}
+
+	var body: some View {
+		VStack (spacing: 0) {
+			BBAETopBar {
+				Picker ("", selection: Binding (get: { vc.searchTemplate },
+												set: { [weak vc] val in vc?.selectComp (val) })) {
+					ForEach (vc.project.compList, id: \.id) { Text ($0.name).tag ($0.id) }
+				}
+				.labelsHidden ()
+				.pickerStyle (.menu)
+				.controlSize (.small)
+				.frame (width: 200)
+				HStack (spacing: 4) {
+					Image (systemName: "magnifyingglass")
+						.font (.system (size: 11))
+						.foregroundColor (.secondary)
+					UMUITextField (placeholder: "Search records",
+								   value: Binding (get: { vc.searchText },
+												   set: { [weak vc] val in
+													   vc?.searchText = val
+													   vc?.performSearch ()
+												   }),
+								   isClearable: true)
+				}
+				.frame (width: 200)
+			} center: {
+				EmptyView ()
+			} trailing: {
+				UMUICapsuleButton ("Add Record", systemImage: "plus", style: .accent, size: .small) { [weak vc] in
+					guard let vc else { return }
+					vc.btnaddItemPressed (vc)
+				}
+				.fixedSize ()
+			}
+			if let comp = vc.selectedComp {
+				let records = vc.itemFoundList ()
+				ScrollView ([.horizontal, .vertical]) {
+					VStack (alignment: .leading, spacing: 0) {
+						header (comp)
+						BBAEHairline ()
+						LazyVStack (alignment: .leading, spacing: 2) {
+							ForEach (records, id: \.id) { record in
+								BBAETemplatePanelRecordRow (vc: vc, record: record)
+							}
+						}
+						.padding (.vertical, 4)
+					}
+					.padding (.horizontal, 10)
+				}
+				.id (vc.refreshId)
+				.background (BBAETheme.contentBackground)
+				BBAEStatusBar {
+					Text ("\(records.count) records")
+				} trailing: {
+					Text ("Click the arrow to open a record in its own window")
+				}
+			} else {
+				UMUIEmptyStateView (systemImage: "film.stack",
+									title: "No Comps",
+									message: "Add a comp template first, then edit its records here side by side.")
+					.frame (maxWidth: .infinity, maxHeight: .infinity)
+			}
+		}
+		.background (BBAETheme.windowBackground)
+		.tint (.accentColor)
+	}
+
+	private func header (_ comp: BBAEComp) -> some View {
+		HStack (spacing: Self.spacing) {
+			Color.clear.frame (width: Self.openWidth, height: 1)
+			ForEach (comp.fieldList, id: \.id) { field in
+				if let w = Self.width (for: field.type) {
+					Text (field.fieldName)
+						.font (.system (size: 10, weight: .semibold))
+						.foregroundColor (.secondary)
+						.lineLimit (1)
+						.frame (width: w, alignment: .leading)
+						.help (field.fieldName)
+				}
+			}
+		}
+		.padding (.vertical, 6)
+	}
+}
+
+struct BBAETemplatePanelRecordRow: View {
+	let vc: BBAETemplatePanelVC
+	let record: BBAERecord
+
+	var body: some View {
+		HStack (spacing: BBAETemplatePanelView.spacing) {
+			UMUIIconButton ("arrow.up.left.and.arrow.down.right", help: "Open this record in its own window") { [weak vc] in
+				guard let vc else { return }
+				BBAERecordVC.showWindow (instance: record, project: vc.project)
+			}
+			.frame (width: BBAETemplatePanelView.openWidth)
+			ForEach (Array (record.recordFieldValueList.enumerated ()), id: \.offset) { _, value in
+				cell (value)
+			}
+		}
+		.padding (.vertical, 2)
+	}
+
+	@ViewBuilder
+	private func cell (_ value: BBAERecordFieldValue) -> some View {
+		let type = value.type ()
+		if let type, let w = BBAETemplatePanelView.width (for: type) {
+			switch type {
+				case .text:
+					UMUITextField (value: Binding (get: { value.textContent ?? "" },
+												   set: { [weak vc] val in
+													   value.textContent = val
+													   vc?.project.notifyUpdate ()
+												   }),
+								   labelWidth: 0)
+						.frame (width: w)
+				case .numericValue:
+					UMUITextField (value: Binding (get: { value.valueContentString ?? "" },
+												   set: { [weak vc] val in
+													   value.valueContent = Double (val)
+													   vc?.project.notifyUpdate ()
+												   }),
+								   labelWidth: 0)
+						.font (.system (size: 11).monospacedDigit ())
+						.frame (width: w)
+				case .longText:
+					Text (value.textContent ?? "")
+						.font (.system (size: 10))
+						.foregroundColor (.secondary)
+						.lineLimit (1)
+						.frame (width: w, alignment: .leading)
+						.help ("Edit long text in the record window")
+				default:
+					BBAETemplatePanelFileCell (vc: vc, value: value, type: type)
+						.frame (width: w)
+			}
+		}
+	}
+}
+
+struct BBAETemplatePanelFileCell: View {
+	let vc: BBAETemplatePanelVC
+	let value: BBAERecordFieldValue
+	let type: BBAECompField.FieldType
+	@State private var isTargeted = false
+
+	private var allowed: [String] {
+		switch type {
+			case .image:	return ["png", "jpg", "jpeg", "tif", "tiff", "psd"]
+			case .video:	return ["mov", "mp4", "m4v"]
+			case .audio:	return ["wav", "wave"]
+			case .vectorAI:	return ["ai"]
+			default:		return []
+		}
+	}
+
+	var body: some View {
+		HStack (spacing: 4) {
+			Image (systemName: value.url == nil ? "arrow.down.doc" : "doc.fill")
+				.font (.system (size: 10))
+				.foregroundColor (.secondary)
+			Text (value.url?.lastPathComponent ?? "Drop file")
+				.font (.system (size: 10))
+				.foregroundColor (value.url == nil ? .secondary : .primary)
+				.lineLimit (1)
+				.truncationMode (.middle)
+			Spacer (minLength: 0)
+		}
+		.padding (.horizontal, 6)
+		.frame (height: 22)
+		.background (RoundedRectangle (cornerRadius: 5)
+			.fill (isTargeted ? Color.accentColor.opacity (0.15) : BBAETheme.cardBackground))
+		.overlay (RoundedRectangle (cornerRadius: 5)
+			.stroke (isTargeted ? Color.accentColor : BBAETheme.hairline, lineWidth: 1))
+		.help (value.url?.path ?? "Drop a file here")
+		.onDrop (of: [.fileURL], isTargeted: $isTargeted) { providers in
+			guard let provider = providers.first else { return false }
+			_ = provider.loadObject (ofClass: URL.self) { url, _ in
+				guard let url, allowed.contains (url.pathExtension.lowercased ()) else { return }
+				DispatchQueue.main.async { [weak vc] in
+					value.url = url
+					vc?.project.notifyUpdate ()
+				}
+			}
+			return true
+		}
 	}
 }

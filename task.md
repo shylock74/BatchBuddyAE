@@ -24,10 +24,10 @@ Guide: `_Docs/UI_REDESIGN_PLAN.md`
 - ✅ Build green, push
 
 ## M3 — Template & comp editors
-- ⏹️ Template list / structure cells
-- ⏹️ Comp settings + custom aerender sheets
-- ⏹️ Template groups, template panel, new field chooser
-- ⏹️ Build green, push
+- ✅ Template list / structure cells
+- ✅ Comp settings + custom aerender sheets
+- ✅ Template groups, template panel, new field chooser
+- ✅ Build green, push
 
 ## M4 — Project settings, colors, templates
 - ⏹️ Project settings / wizard sheet
