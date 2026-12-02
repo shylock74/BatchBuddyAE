@@ -43,11 +43,11 @@ Guide: `_Docs/UI_REDESIGN_PLAN.md`
 - ✅ Build green, push
 
 ## M6 — Behaviour improvements (Phase B)
-- ⏹️ Keyboard shortcuts
-- ⏹️ Multi-selection + bulk edit in inspector
-- ⏹️ Non-modal render progress in status bar
-- ⏹️ Onboarding: empty-state CTAs, info popovers
-- ⏹️ Build green, push
+- ✅ Keyboard shortcuts
+- ✅ Multi-selection + bulk edit in inspector
+- ✅ Non-modal render progress in status bar
+- ✅ Onboarding: empty-state CTAs, info popovers
+- ✅ Build green, push
 
 ## M7 — Docs & delivery
 - ⏹️ README.md

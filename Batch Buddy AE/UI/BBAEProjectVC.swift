@@ -52,6 +52,8 @@ class BBAEProjectVC :	UMViewController, ObservableObject {
 	@Published var primarySelectionId: String? = nil
 	@Published var showSidebar = true
 	@Published var showInspector = true
+	/// Bumped by ⌘F; the top bar moves focus to the search field.
+	@Published var focusSearchToken = 0
 	
 	var primarySelectedRecord: BBAERecord? {
 		guard let id = primarySelectionId else { return nil }
@@ -298,6 +300,10 @@ Would you like me to search it?
 	}
 	
 	@IBAction func btnRenderPressed (_ sender: Any) {
+		guard !BBAERenderingVC.model.isActive else {
+			UMAlert.ok (message: "Render in progress", informativeText: "Wait for the current render to finish.")
+			return
+		}
 		
 		guard project.aepFilePresent () else {
 			UMAlert.ok (message: "Alert",
@@ -422,6 +428,80 @@ extension BBAEProjectVC :	NSTextDelegate,
 }
 
 
+// MARK: - Keyboard commands
+
+extension BBAEProjectVC {
+
+	/// Moves the selection up or down the visible list.
+	func moveSelection (by offset: Int) {
+		let list = itemFoundList ()
+		guard !list.isEmpty else { return }
+		var index = list.firstIndex { $0.id == primarySelectionId } ?? (offset > 0 ? -1 : list.count)
+		index = min (max (index + offset, 0), list.count - 1)
+		let id = list [index].id
+		selectedRecordIds = [id]
+		primarySelectionId = id
+	}
+
+	func selectAllVisible () {
+		let list = itemFoundList ()
+		selectedRecordIds = Set (list.map { $0.id })
+		primarySelectionId = list.first?.id
+	}
+
+	func duplicateSelection () {
+		selectedRecords.forEach { duplicateRecordInList ($0.id) }
+	}
+
+	func deleteSelection () {
+		let records = selectedRecords
+		guard !records.isEmpty else { return }
+		let what = records.count == 1 ? "\"\(records [0].displayId ())\"" : "\(records.count) records"
+		guard UMAlert.okCancel (message: "Delete \(what)?",
+								informativeText: "This can't be undone.",
+								customOk: "Delete") else { return }
+		records.forEach { removeRecordFromList ($0.id) }
+	}
+
+	func renderSelection () {
+		guard let record = primarySelectedRecord else { return }
+		BBAERecordActions.render (record, project: project, vc: self)
+	}
+}
+
+/// Invisible buttons that carry the window's keyboard shortcuts.
+struct BBAEProjectShortcuts: View {
+	@ObservedObject var vc: BBAEProjectVC
+
+	var body: some View {
+		ZStack {
+			shortcut ("n", [.command, .shift]) { $0.btnaddItemPressed ($0) }
+			shortcut ("d", .command) { $0.duplicateSelection () }
+			shortcut (.delete, .command) { $0.deleteSelection () }
+			shortcut ("r", .command) { $0.btnRenderPressed ($0) }
+			shortcut ("r", [.command, .shift]) { $0.renderSelection () }
+			shortcut ("f", .command) { $0.focusSearchToken += 1 }
+			shortcut (.upArrow, [.command, .option]) { $0.moveSelection (by: -1) }
+			shortcut (.downArrow, [.command, .option]) { $0.moveSelection (by: 1) }
+			shortcut ("a", [.command, .option]) { $0.selectAllVisible () }
+			shortcut ("s", [.command, .option]) { $0.showSidebar.toggle () }
+			shortcut ("i", [.command, .option]) { $0.showInspector.toggle () }
+		}
+		.frame (width: 0, height: 0)
+		.opacity (0)
+		.accessibilityHidden (true)
+	}
+
+	private func shortcut (_ key: KeyEquivalent, _ modifiers: EventModifiers, action: @escaping (BBAEProjectVC) -> Void) -> some View {
+		Button ("") { [weak vc] in
+			guard let vc else { return }
+			action (vc)
+		}
+		.keyboardShortcut (key, modifiers: modifiers)
+		.buttonStyle (.plain)
+	}
+}
+
 // MARK: - SwiftUI Root View
 
 /// Project window: in-content top bar, three columns (sidebar, records, inspector), status bar.
@@ -444,6 +524,7 @@ struct BBAEProjectView: View {
 			}
 			BBAEProjectStatusBar (vc: vc)
 		}
+		.background (BBAEProjectShortcuts (vc: vc))
 		.background (BBAETheme.windowBackground)
 		.tint (.accentColor)
 	}
@@ -453,6 +534,7 @@ struct BBAEProjectView: View {
 
 struct BBAEProjectTopBar: View {
 	@ObservedObject var vc: BBAEProjectVC
+	@FocusState private var searchFocused: Bool
 
 	private var toRenderCount: Int {
 		vc.project.recordList.filter { $0.status == .toBeRendered }.count
@@ -460,7 +542,7 @@ struct BBAEProjectTopBar: View {
 
 	var body: some View {
 		BBAETopBar {
-			UMUIIconToggle ("sidebar.left", isOn: $vc.showSidebar, help: "Show or hide the sidebar")
+			UMUIIconToggle ("sidebar.left", isOn: $vc.showSidebar, help: "Show or hide the sidebar (⌥⌘S)")
 			HStack (spacing: 4) {
 				Image (systemName: "magnifyingglass")
 					.font (.system (size: 11))
@@ -473,8 +555,11 @@ struct BBAEProjectTopBar: View {
 											   }),
 							   size: .small,
 							   isClearable: true)
+					.focused ($searchFocused)
 			}
 			.frame (width: 220)
+			.help ("Search records (⌘F)")
+			.onChange (of: vc.focusSearchToken) { _ in searchFocused = true }
 		} center: {
 			Text (vc.project?.name ?? "")
 				.font (.system (size: 13, weight: .semibold))
@@ -503,8 +588,8 @@ struct BBAEProjectTopBar: View {
 				vc.btnRenderPressed (vc)
 			}
 			.fixedSize ()
-			.help ("Render every record marked To Render")
-			UMUIIconToggle ("sidebar.right", isOn: $vc.showInspector, help: "Show or hide the inspector")
+			.help ("Render every record marked To Render (⌘R)")
+			UMUIIconToggle ("sidebar.right", isOn: $vc.showInspector, help: "Show or hide the inspector (⌥⌘I)")
 		}
 	}
 }
@@ -589,6 +674,7 @@ struct BBAEProjectSidebar: View {
 				vc.btnaddItemPressed (vc)
 			}
 			.frame (maxWidth: .infinity)
+			.help ("Add a record (⇧⌘N)")
 			.padding (10)
 			.help ("Add a record using the last used comp (⌘N)")
 		}
@@ -625,9 +711,28 @@ struct BBAEProjectSidebar: View {
 
 struct BBAEProjectStatusBar: View {
 	@ObservedObject var vc: BBAEProjectVC
+	@ObservedObject private var render = BBAERenderingVC.model
 
 	var body: some View {
 		BBAEStatusBar {
+			if render.isActive {
+				ProgressView (value: render.globalProgress)
+					.progressViewStyle (.linear)
+					.frame (width: 100)
+				Text ("\(render.record.isEmpty ? "Rendering" : render.record) · \(render.counterString) · \(render.globalPercentageString)")
+					.font (.system (size: 11).monospacedDigit ())
+					.lineLimit (1)
+					.truncationMode (.middle)
+				if !render.isSheetVisible {
+					Button ("Show") { [weak vc] in
+						guard let vc else { return }
+						BBAERenderingVC.showSheet (currentController: vc)
+					}
+					.buttonStyle (.link)
+					.font (.system (size: 11))
+				}
+				BBAEHairline (vertical: true).frame (height: 12)
+			}
 			Text (vc.itemsCountText)
 				.lineLimit (1)
 			if !vc.statusText.isEmpty {

@@ -18,6 +18,7 @@ struct BBAERecordListView: View {
 		VStack (spacing: 0) {
 			header (records)
 			BBAEHairline ()
+			BBAEProjectSetupChecklist (vc: vc)
 			if records.isEmpty {
 				emptyState
 			} else {
@@ -96,6 +97,83 @@ struct BBAERecordListView: View {
 				vc?.performSearch ()
 			}
 			.frame (maxWidth: .infinity, maxHeight: .infinity)
+		}
+	}
+}
+
+
+// MARK: - Setup checklist
+
+/// Shows only what still blocks a render, each with a one-click fix. Hidden when setup is complete.
+struct BBAEProjectSetupChecklist: View {
+	@ObservedObject var vc: BBAEProjectVC
+
+	private struct Item: Identifiable {
+		let id: String
+		let icon: String
+		let text: String
+		let action: String
+		let run: () -> Void
+	}
+
+	private var items: [Item] {
+		guard let project = vc.project else { return [] }
+		var list = [Item] ()
+		if !project.aepFilePresent () {
+			list.append (Item (id: "aep", icon: "doc.badge.ellipsis",
+							   text: "The After Effects project file is missing.",
+							   action: "Project Settings") { [weak vc] in
+				guard let vc else { return }
+				BBAEProjectSettingsVC.showSheet (currentController: vc, project: vc.project)
+			})
+		}
+		if !BBAESettings.shared.aeRenderExists () {
+			list.append (Item (id: "aerender", icon: "terminal",
+							   text: "aerender isn't set, so nothing can render yet.",
+							   action: "Find aerender") {
+				AERenderSearcherVC.showWindow ()
+			})
+		}
+		if project.compList.isEmpty {
+			list.append (Item (id: "comps", icon: "square.stack.3d.up",
+							   text: "No comp templates yet. Records need one to fill.",
+							   action: "Comp Templates") { [weak vc] in
+				guard let vc else { return }
+				BBAETemplateListVC.showWindow (bbaeProject: vc.project, selectedTemplateId: nil)
+			})
+		}
+		return list
+	}
+
+	var body: some View {
+		let items = items
+		if !items.isEmpty {
+			VStack (alignment: .leading, spacing: 6) {
+				HStack (spacing: 6) {
+					Text ("Before You Render")
+						.font (.system (size: 11, weight: .semibold))
+					UMUIPopoverInfo ("Setup",
+									 icon: "info.circle",
+									 text: "Batch Buddy fills After Effects comps with record data and renders them with aerender. These steps are needed once per project.")
+					Spacer ()
+				}
+				ForEach (items) { item in
+					HStack (spacing: 8) {
+						Image (systemName: item.icon)
+							.foregroundColor (BBAETheme.warning)
+							.frame (width: 16)
+						Text (item.text)
+							.font (.system (size: 11))
+							.frame (maxWidth: .infinity, alignment: .leading)
+						UMUICapsuleButton (item.action, style: .gray, size: .small) { item.run () }
+							.fixedSize ()
+					}
+				}
+			}
+			.padding (10)
+			.background (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).fill (BBAETheme.warning.opacity (0.08)))
+			.overlay (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).stroke (BBAETheme.warning.opacity (0.3), lineWidth: 1))
+			.padding ([.horizontal, .top], 10)
 		}
 	}
 }

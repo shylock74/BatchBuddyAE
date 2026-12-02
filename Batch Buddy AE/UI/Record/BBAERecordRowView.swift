@@ -17,6 +17,10 @@ import UMMovie
 enum BBAERecordActions {
 
 	static func render (_ record: BBAERecord, project: BBAEProject, vc: BBAEProjectVC) {
+		guard !BBAERenderingVC.model.isActive else {
+			UMAlert.ok (message: "Render in progress", informativeText: "Wait for the current render to finish.")
+			return
+		}
 		guard project.aepFilePresent () else {
 			UMAlert.ok (message: "Alert", informativeText: "After Effects file (AEP) missing.")
 			return

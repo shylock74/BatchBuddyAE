@@ -8,6 +8,7 @@
 import Cocoa
 import SwiftUI
 import UMOmniaFramework
+import UMUIControls
 
 // MARK: - SwiftUI Reactive Model
 class BBAERenderingModel : ObservableObject {
@@ -17,6 +18,9 @@ class BBAERenderingModel : ObservableObject {
 	@Published var stats: String = ""
 	@Published var fileSize: String = ""
 	@Published var etaString: String = ""
+	/// True from the start of a render until it ends, even while the sheet is hidden.
+	@Published var isActive = false
+	@Published var isSheetVisible = false
 	
 	@Published var currentItemPercentage: Double = 0.0
 	@Published var currentItemN: Double = 0.0
@@ -144,11 +148,16 @@ struct BBAERenderingView : View {
 			BBAEHairline ()
 			HStack (spacing: 12) {
 				Label (model.etaString.isEmpty ? "Estimating time" : model.etaString, systemImage: "clock")
-				Spacer ()
 				if !model.fileSize.isEmpty {
 					Label (model.fileSize, systemImage: "doc")
 						.font (.system (size: 11).monospacedDigit ())
 				}
+				Spacer ()
+				UMUICapsuleButton ("Run in Background", style: .gray, size: .small) {
+					BBAERenderingVC.vc?.close ()
+				}
+				.fixedSize ()
+				.help ("Hide this sheet. Progress stays in the status bar.")
 			}
 			.font (.system (size: 11))
 			.foregroundColor (.secondary)
@@ -226,14 +235,9 @@ class BBAERenderingVC : UMViewController {
 		super.willAppear ()
 	}
 	
-	override func loaded () {
-		XMain.execute {
-			Self.model.reset ()
-		}
-	}
-	
 	override func willDisppear () {
 		BBAERenderingVC.vc = nil
+		Self.model.isSheetVisible = false
 	}
 	
 	// MARK: - Fully Transparent Static Setters
@@ -292,6 +296,12 @@ class BBAERenderingVC : UMViewController {
 	
 	// MARK: - Sheet Control Methods
 	static func showSheet (currentController : NSViewController) {
+		guard vc == nil else { return }
+		if !model.isActive {
+			model.reset ()
+			model.isActive = true
+		}
+		model.isSheetVisible = true
 		_ = UMWindows.sheet (Self.storyboardId,
 							 Self.storyboardName,
 							 currentViewController: currentController,
@@ -302,6 +312,10 @@ class BBAERenderingVC : UMViewController {
 	}
 	
 	static func hide () {
-		vc?.close ()
+		XMain.execute {
+			model.isActive = false
+			model.isSheetVisible = false
+			vc?.close ()
+		}
 	}
 }
