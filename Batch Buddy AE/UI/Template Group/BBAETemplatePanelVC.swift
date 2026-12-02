@@ -310,7 +310,6 @@ struct BBAETemplatePanelView: View {
 					}
 					.padding (.horizontal, 10)
 				}
-				.id (vc.refreshId)
 				.background (BBAETheme.contentBackground)
 				BBAEStatusBar {
 					Text ("\(records.count) records")

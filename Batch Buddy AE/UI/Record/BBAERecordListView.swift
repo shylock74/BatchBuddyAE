@@ -36,7 +36,6 @@ struct BBAERecordListView: View {
 			}
 		}
 		.background (BBAETheme.contentBackground)
-		.id (vc.listRefreshId)
 	}
 
 	private func header (_ records: [BBAERecord]) -> some View {

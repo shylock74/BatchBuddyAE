@@ -44,6 +44,7 @@ class BBAEProjectVC :	UMViewController, ObservableObject {
 	@Published var renderAll: Bool = false
 	
 	/// Bumped to force `BBAERecordListView` to re-render (e.g. after add/remove).
+	/// Bumped to redraw the list. Never used as a view `.id`: that would rebuild the rows and drop text focus.
 	@Published var listRefreshId = UUID()
 	
 	// MARK: - UI State (three-column window)
