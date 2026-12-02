@@ -130,55 +130,39 @@ struct BBAEProjectColorListView: View {
 	
 	var body: some View {
 		VStack(spacing: 0) {
-			// Header bar with title and Add button
-			HStack {
-				Text("Project Colors (\(vc.colors.count))")
-					.font(.headline)
-					.foregroundColor(.primary)
-				
-				Spacer()
-				
-				UMUIMiniButton(style: .accent, action: {
-					vc.addColor()
-				}) {
-					Image(systemName: "plus")
+			BBAESheetHeader(icon: "paintpalette",
+							title: "Project Colors",
+							subtitle: "Named colors a Color Fill field can use. \(vc.colors.count) defined.")
+			if vc.colors.isEmpty {
+				UMUIEmptyStateView(systemImage: "paintpalette",
+								   title: "No Colors",
+								   message: "Add the brand colors your comps use, then pick them by name in each record.",
+								   actionTitle: "Add Color") { [weak vc] in
+					vc?.addColor()
 				}
-				.frame(width: 28)
-				.lineLimit(1)
-				.fixedSize()
-			}
-			.padding(.horizontal, 16)
-			.padding(.top, 16)
-			.padding(.bottom, 12)
-			
-			// Color cards list
-			ScrollView {
-				LazyVStack(spacing: 8) {
-					ForEach(vc.colors, id: \.id) { colorItem in
-						ColorListRow(colorItem: colorItem, bbaeProject: vc.bbaeProject, vc: vc)
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+			} else {
+				ScrollView {
+					LazyVStack(spacing: 6) {
+						ForEach(vc.colors, id: \.id) { colorItem in
+							ColorListRow(colorItem: colorItem, bbaeProject: vc.bbaeProject, vc: vc)
+						}
 					}
+					.padding(12)
 				}
-				.padding(.horizontal, 16)
-				.padding(.vertical, 8)
+				.background(BBAETheme.contentBackground)
 			}
-			.background(Color.darkGray.opacity(0.05))
-			
-			UMUIVSpacer(8)
-			
-			// Footer close button
-			HStack {
-				Spacer()
-				UMUIMiniButton("OK", style: .accent) {
-					vc.close()
+			BBAESheetFooter(onDone: { [weak vc] in
+				vc?.close()
+			}) {
+				UMUICapsuleButton("Add Color", systemImage: "plus", style: .gray, size: .normal) { [weak vc] in
+					vc?.addColor()
 				}
-				.frame(width: 80)
-				.lineLimit(1)
-				.fixedSize()
-				Spacer()
 			}
-			.padding(.bottom, 14)
 		}
-		.frame(minWidth: 500, minHeight: 320)
+		.frame(minWidth: 560, minHeight: 360)
+		.background(BBAETheme.windowBackground)
+		.tint(.accentColor)
 	}
 }
 
@@ -233,14 +217,18 @@ struct ColorListRow: View {
 			Spacer()
 			
 			// Copy HEX
-			UMUIMiniButton("HEX", style: .gray) {
+			Text(colorItem.hex)
+				.font(.system(size: 11, design: .monospaced))
+				.foregroundColor(.secondary)
+				.textSelection(.enabled)
+			UMUIMiniButton("Copy HEX", style: .gray) {
 				UMPasteboard.setString(colorItem.hex)
 			}
 			.lineLimit(1)
 			.fixedSize()
 			
 			// Copy AE Expression Code
-			UMUIMiniButton("AE Code", style: .gray) {
+			UMUIMiniButton("Copy Expression", style: .gray) {
 				bbaeProject.saveColorFile(customAEProjectUrl: nil)
 				let code = BBAESettings.shared.getColorAECodeString(color: colorItem)
 				UMPasteboard.setString(code)
@@ -250,7 +238,7 @@ struct ColorListRow: View {
 			.fixedSize()
 			
 			// Copy AE Color Fill
-			UMUIMiniButton("Fill", style: .gray) {
+			UMUIMiniButton("Copy Fill", style: .gray) {
 				bbaeProject.saveColorFile(customAEProjectUrl: nil)
 				let code = BBAESettings.shared.getColorFillString(color: colorItem)
 				UMPasteboard.setString(code)
@@ -259,17 +247,13 @@ struct ColorListRow: View {
 			.lineLimit(1)
 			.fixedSize()
 			
-			// Remove Button
-			UMUIMiniButton(style: .gray, action: {
-				vc.removeColor(bbaeColor: colorItem)
-			}) {
-				Image(systemName: "trash")
+			UMUIIconButton("trash", help: "Remove color") { [weak vc] in
+				vc?.removeColor(bbaeColor: colorItem)
 			}
-			.lineLimit(1)
-			.fixedSize()
 		}
-		.padding(6)
-		.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+		.padding(.horizontal, 10)
+		.padding(.vertical, 6)
+		.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 	}
 }
 

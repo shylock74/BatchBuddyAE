@@ -30,10 +30,10 @@ Guide: `_Docs/UI_REDESIGN_PLAN.md`
 - ✅ Build green, push
 
 ## M4 — Project settings, colors, templates
-- ⏹️ Project settings / wizard sheet
-- ⏹️ Project colors
-- ⏹️ Project templates list
-- ⏹️ Build green, push
+- ✅ Project settings / wizard sheet
+- ✅ Project colors
+- ✅ Project templates list
+- ✅ Build green, push
 
 ## M5 — Global settings & rendering
 - ⏹️ Settings window → UMUISettingsGlobalView

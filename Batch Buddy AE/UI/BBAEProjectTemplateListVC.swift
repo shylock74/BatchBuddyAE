@@ -103,55 +103,39 @@ struct BBAEProjectTemplateListView: View {
 	
 	var body: some View {
 		VStack(spacing: 0) {
-			// Header
-			HStack {
-				Text("Project Templates")
-					.font(.headline)
-					.foregroundColor(.primary)
-				
-				Spacer()
-				
-				UMUIMiniButton(style: .accent, action: {
-					vc.addTemplate()
-				}) {
-					Image(systemName: "plus")
+			BBAESheetHeader(icon: "film.stack",
+							title: "Project Comps",
+							subtitle: "Names, short names and default colors of the comps in this project.")
+			if templates.isEmpty {
+				UMUIEmptyStateView(systemImage: "film.stack",
+								   title: "No Comps",
+								   message: "Add a comp to start mapping your After Effects project.",
+								   actionTitle: "Add Comp") { [weak vc] in
+					vc?.addTemplate()
 				}
-				.frame(width: 28)
-				.lineLimit(1)
-				.fixedSize()
-			}
-			.padding(.horizontal, 16)
-			.padding(.top, 16)
-			.padding(.bottom, 12)
-			
-			// Scroll View
-			ScrollView {
-				LazyVStack(spacing: 8) {
-					ForEach(templates, id: \.id) { comp in
-						TemplateRowView(comp: comp, vc: vc)
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+			} else {
+				ScrollView {
+					LazyVStack(spacing: 6) {
+						ForEach(templates, id: \.id) { comp in
+							TemplateRowView(comp: comp, vc: vc)
+						}
 					}
+					.padding(12)
 				}
-				.padding(.horizontal, 16)
-				.padding(.vertical, 8)
+				.background(BBAETheme.contentBackground)
 			}
-			.background(Color.darkGray.opacity(0.05))
-			
-			UMUIVSpacer(8)
-			
-			// Footer
-			HStack {
-				Spacer()
-				UMUIMiniButton("OK", style: .accent) {
-					vc.close()
+			BBAESheetFooter(onDone: { [weak vc] in
+				vc?.close()
+			}) {
+				UMUICapsuleButton("Add Comp", systemImage: "plus", style: .gray, size: .normal) { [weak vc] in
+					vc?.addTemplate()
 				}
-				.frame(width: 80)
-				.lineLimit(1)
-				.fixedSize()
-				Spacer()
 			}
-			.padding(.bottom, 14)
 		}
-		.frame(minWidth: 500, minHeight: 350)
+		.frame(minWidth: 560, minHeight: 380)
+		.background(BBAETheme.windowBackground)
+		.tint(.accentColor)
 		.onAppear {
 			refreshTemplates()
 		}
@@ -182,90 +166,58 @@ struct TemplateRowView: View {
 	}
 	
 	var body: some View {
-		VStack(alignment: .leading, spacing: 8) {
-			HStack(spacing: 8) {
-				// Name
-				UMUITextField(
-					label: "Name:",
-					placeholder: "Composition Name",
-					value: Binding(
-						get: { name },
-						set: { val in
-							name = val
-							comp.name = val
-							vc.updateTemplate(bbaeTemplate: comp)
-						}
-					),
-					size: .small,
-					labelWidth: 80
-				)
-				
-				Spacer()
-				
-				// Actions
-				UMUIMiniButton(style: .gray, action: {
-					vc.duplicateTemplate(bbaeTemplate: comp)
-				}) {
-					Image(systemName: "plus.on.plus")
+		VStack(alignment: .leading, spacing: 6) {
+			UMUILabeledRow("Name", labelWidth: 96) {
+				HStack(spacing: 6) {
+					UMUITextField(placeholder: "Comp name",
+								  value: Binding(get: { name },
+												 set: { [weak vc] val in
+													 name = val
+													 comp.name = val
+													 vc?.updateTemplate(bbaeTemplate: comp)
+												 }),
+								  labelWidth: 0)
+					UMUIIconButton("plus.square.on.square", help: "Duplicate comp") { [weak vc] in
+						vc?.duplicateTemplate(bbaeTemplate: comp)
+					}
+					UMUIIconButton("trash", help: "Remove comp") { [weak vc] in
+						vc?.removeTemplate(bbaeTemplate: comp)
+					}
 				}
-				.lineLimit(1)
-				.fixedSize()
-				
-				UMUIMiniButton(style: .gray, action: {
-					vc.removeTemplate(bbaeTemplate: comp)
-				}) {
-					Image(systemName: "trash")
-				}
-				.lineLimit(1)
-				.fixedSize()
 			}
-			
-			HStack(spacing: 8) {
-				// Short name
-				UMUITextField(
-					label: "Short Name:",
-					placeholder: "Short Name",
-					value: Binding(
-						get: { shortName },
-						set: { val in
-							shortName = val
-							comp.setShortName(val)
-							vc.updateTemplate(bbaeTemplate: comp)
-						}
-					),
-					size: .small,
-					labelWidth: 80
-				)
-				
-				Spacer()
-				
-				// Default Color Selector
-				HStack(spacing: 4) {
-					Text("Default Color:")
-						.font(.system(size: 11))
-						.frame(width: 80, alignment: .trailing)
-					
-					Picker("", selection: Binding(
-						get: { defaultColorId },
-						set: { val in
-							defaultColorId = val
-							comp.defaultColorId = val == "*" ? nil : val
-							vc.updateTemplate(bbaeTemplate: comp)
-						}
-					)) {
-						Text("Not Set").tag("*")
-						if let project = vc.bbaeProject {
-							ForEach(project.colorList, id: \.id) { colorItem in
-								Text(colorItem.name).tag(colorItem.id)
-							}
+			UMUILabeledRow("Short Name", labelWidth: 96) {
+				UMUITextField(placeholder: "Used in file names",
+							  value: Binding(get: { shortName },
+											 set: { [weak vc] val in
+												 shortName = val
+												 comp.setShortName(val)
+												 vc?.updateTemplate(bbaeTemplate: comp)
+											 }),
+							  labelWidth: 0)
+			}
+			UMUILabeledRow("Default Color", labelWidth: 96) {
+				Picker("", selection: Binding(
+					get: { defaultColorId },
+					set: { [weak vc] val in
+						defaultColorId = val
+						comp.defaultColorId = val == "*" ? nil : val
+						vc?.updateTemplate(bbaeTemplate: comp)
+					})) {
+					Text("Not Set").tag("*")
+					if let project = vc.bbaeProject {
+						Divider()
+						ForEach(project.colorList, id: \.id) { colorItem in
+							Text(colorItem.name).tag(colorItem.id)
 						}
 					}
-					.labelsHidden()
-					.frame(width: 120)
 				}
+				.labelsHidden()
+				.pickerStyle(.menu)
+				.controlSize(.small)
+				.frame(maxWidth: 200, alignment: .leading)
 			}
 		}
 		.padding(10)
-		.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+		.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 	}
 }

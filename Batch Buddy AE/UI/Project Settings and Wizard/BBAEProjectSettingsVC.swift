@@ -176,13 +176,16 @@ struct BBAEProjectSettingsView: View {
 	
 	var body: some View {
 		VStack(spacing: 0) {
+			BBAESheetHeader(icon: "folder.badge.gearshape",
+							title: "Project Settings",
+							subtitle: projectName)
 			ScrollView {
 				VStack(spacing: 12) {
 					// Project Metadata
 					UMUISection("Project Details") {
 						VStack(alignment: .leading, spacing: 8) {
 							UMUITextField(
-								label: "Project Name:",
+								label: "Project Name",
 								placeholder: "My Project",
 								value: Binding(
 									get: { projectName },
@@ -194,11 +197,12 @@ struct BBAEProjectSettingsView: View {
 									}
 								),
 								size: .small,
-								labelWidth: 100
+								labelWidth: BBAETheme.sheetLabelWidth
 							)
 						}
 						.padding(10)
-						.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+						.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
+						.overlay(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).stroke(BBAETheme.hairline, lineWidth: 1))
 					}
 					
 					// After Effects Project
@@ -231,16 +235,17 @@ struct BBAEProjectSettingsView: View {
 							}
 						}
 						.padding(10)
-						.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+						.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
+						.overlay(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).stroke(BBAETheme.hairline, lineWidth: 1))
 					}
 					
 					// Render Output
-					UMUISection("Output Directory") {
+					UMUISection("Output") {
 						VStack(alignment: .leading, spacing: 10) {
 							HStack(spacing: 8) {
-								Text("Render Folder:")
+								Text("Render Folder")
 									.font(.system(size: 11))
-									.frame(width: 120, alignment: .leading)
+									.frame(width: BBAETheme.sheetLabelWidth, alignment: .leading)
 								
 								UMUIMiniButton(renderFolderTitle, style: .gray) {
 									vc.selectRenderFolder()
@@ -249,7 +254,7 @@ struct BBAEProjectSettingsView: View {
 								.fixedSize()
 							}
 							
-							UMUIMiniSwitch("Render in Subfolder Based on Comp", isOn: Binding(
+							UMUIMiniSwitch("One subfolder per comp", isOn: Binding(
 								get: { renderInSubfolder },
 								set: { val in
 									renderInSubfolder = val
@@ -258,7 +263,7 @@ struct BBAEProjectSettingsView: View {
 								}
 							))
 							
-							UMUIMiniSwitch("Use Full Comp Name", isOn: Binding(
+							UMUIMiniSwitch("Use full comp name for subfolders", isOn: Binding(
 								get: { useFullCompName },
 								set: { val in
 									useFullCompName = val
@@ -268,14 +273,15 @@ struct BBAEProjectSettingsView: View {
 							))
 						}
 						.padding(10)
-						.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+						.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
+						.overlay(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).stroke(BBAETheme.hairline, lineWidth: 1))
 					}
 					
 					// Comp Naming Prefixes
-					UMUISection("Comp Render Naming") {
+					UMUISection("File Naming") {
 						VStack(alignment: .leading, spacing: 8) {
 							UMUITextField(
-								label: "Global Prefix:",
+								label: "Prefix",
 								placeholder: "",
 								value: Binding(
 									get: { globalPrefix },
@@ -286,11 +292,11 @@ struct BBAEProjectSettingsView: View {
 									}
 								),
 								size: .small,
-								labelWidth: 100
+								labelWidth: BBAETheme.sheetLabelWidth
 							)
 							
 							UMUITextField(
-								label: "Global Midfix:",
+								label: "Midfix",
 								placeholder: "",
 								value: Binding(
 									get: { globalMidfix },
@@ -301,11 +307,11 @@ struct BBAEProjectSettingsView: View {
 									}
 								),
 								size: .small,
-								labelWidth: 100
+								labelWidth: BBAETheme.sheetLabelWidth
 							)
 							
 							UMUITextField(
-								label: "Global Suffix:",
+								label: "Suffix",
 								placeholder: "",
 								value: Binding(
 									get: { globalSuffix },
@@ -316,15 +322,16 @@ struct BBAEProjectSettingsView: View {
 									}
 								),
 								size: .small,
-								labelWidth: 100
+								labelWidth: BBAETheme.sheetLabelWidth
 							)
 						}
 						.padding(10)
-						.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+						.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
+						.overlay(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).stroke(BBAETheme.hairline, lineWidth: 1))
 					}
 					
 					// Custom AERender
-					UMUISection("Custom AE Engine") {
+					UMUISection("Custom aerender") {
 						VStack(alignment: .leading, spacing: 10) {
 							ProjectAERenderDropZone(path: customAERenderPath) { url in
 								vc.project.customAERenderUrl = url
@@ -356,7 +363,8 @@ struct BBAEProjectSettingsView: View {
 							}
 						}
 						.padding(10)
-						.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+						.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
+						.overlay(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).stroke(BBAETheme.hairline, lineWidth: 1))
 					}
 					
 					// Maintenance / Actions
@@ -371,28 +379,22 @@ struct BBAEProjectSettingsView: View {
 							Spacer()
 						}
 						.padding(10)
-						.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+						.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
+						.overlay(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).stroke(BBAETheme.hairline, lineWidth: 1))
 					}
 				}
 				.padding(.horizontal, 16)
 				.padding(.vertical, 12)
 			}
-			.background(Color.darkGray.opacity(0.05))
+			.background(BBAETheme.contentBackground)
 			
-			// Footer OK button
-			HStack {
-				Spacer()
-				UMUIMiniButton("OK", style: .accent) {
-					vc.close()
-				}
-				.frame(width: 80)
-				.lineLimit(1)
-				.fixedSize()
-				Spacer()
-			}
-			.padding(.vertical, 12)
+			BBAESheetFooter(onDone: { [weak vc] in
+				vc?.close()
+			})
 		}
-		.frame(minWidth: 500, minHeight: 460)
+		.frame(minWidth: 540, minHeight: 520)
+		.background(BBAETheme.windowBackground)
+		.tint(.accentColor)
 		.onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("BBAESettingsChanged"))) { _ in
 			self.refreshData()
 		}
@@ -430,12 +432,12 @@ struct ProjectAepDropZone: View {
 	
 	var body: some View {
 		HStack(spacing: 8) {
-			Text("After Effects Project:")
+			Text("AE Project")
 				.font(.system(size: 11))
-				.frame(width: 120, alignment: .leading)
+				.frame(width: BBAETheme.sheetLabelWidth, alignment: .leading)
 			
 			HStack {
-				Text(path.isEmpty ? "Drag Here Adobe After Effects (.aep) File" : URL(fileURLWithPath: path).lastPathComponent)
+				Text(path.isEmpty ? "Drop an After Effects project (.aep) or click" : URL(fileURLWithPath: path).lastPathComponent)
 					.font(.system(size: 11))
 					.foregroundColor(path.isEmpty ? .secondary : .primary)
 					.lineLimit(1)
@@ -444,9 +446,9 @@ struct ProjectAepDropZone: View {
 				Spacer()
 				
 				if hasWarning && !path.isEmpty {
-					Image(nsImage: NSImage(named: "Icn_Warning_00000") ?? NSImage())
-						.resizable()
-						.frame(width: 14, height: 14)
+					Image(systemName: "exclamationmark.triangle.fill")
+						.foregroundColor(BBAETheme.warning)
+						.help("The project file can't be found at this path")
 				}
 			}
 			.padding(.horizontal, 8)
@@ -454,11 +456,11 @@ struct ProjectAepDropZone: View {
 			.frame(maxWidth: .infinity)
 			.background(
 				RoundedRectangle(cornerRadius: 4)
-					.fill(isTargeted ? Color.accentColor.opacity(0.15) : Color.black.opacity(0.1))
+					.fill(isTargeted ? Color.accentColor.opacity(0.15) : BBAETheme.cardBackground)
 			)
 			.overlay(
 				RoundedRectangle(cornerRadius: 4)
-					.stroke(isTargeted ? Color.accentColor : Color.gray.opacity(0.2), lineWidth: isTargeted ? 2 : 1)
+					.stroke(isTargeted ? Color.accentColor : BBAETheme.hairline, lineWidth: isTargeted ? 2 : 1)
 			)
 			.onTapGesture {
 				browseAep()
@@ -496,12 +498,12 @@ struct ProjectAERenderDropZone: View {
 	
 	var body: some View {
 		HStack(spacing: 8) {
-			Text("Custom AERender:")
+			Text("aerender")
 				.font(.system(size: 11))
-				.frame(width: 120, alignment: .leading)
+				.frame(width: BBAETheme.sheetLabelWidth, alignment: .leading)
 			
 			HStack {
-				Text(path.isEmpty ? "Drag Here AERender App" : URL(fileURLWithPath: path).parentName)
+				Text(path.isEmpty ? "Drop the aerender binary or click" : URL(fileURLWithPath: path).parentName)
 					.font(.system(size: 11))
 					.foregroundColor(path.isEmpty ? .secondary : .primary)
 					.lineLimit(1)
@@ -514,11 +516,11 @@ struct ProjectAERenderDropZone: View {
 			.frame(maxWidth: .infinity)
 			.background(
 				RoundedRectangle(cornerRadius: 4)
-					.fill(isTargeted ? Color.accentColor.opacity(0.15) : Color.black.opacity(0.1))
+					.fill(isTargeted ? Color.accentColor.opacity(0.15) : BBAETheme.cardBackground)
 			)
 			.overlay(
 				RoundedRectangle(cornerRadius: 4)
-					.stroke(isTargeted ? Color.accentColor : Color.gray.opacity(0.2), lineWidth: isTargeted ? 2 : 1)
+					.stroke(isTargeted ? Color.accentColor : BBAETheme.hairline, lineWidth: isTargeted ? 2 : 1)
 			)
 			.onTapGesture {
 				browseAERender()
