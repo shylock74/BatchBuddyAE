@@ -7,8 +7,10 @@
 
 import Cocoa
 import UMOmniaFramework
+import SwiftUI
+import UMUIControls
 
-class AERenderSearcherVC :	UMViewController, UMTableCellDelegate {
+class AERenderSearcherVC :	UMViewController, UMTableCellDelegate, ObservableObject {
 	
 	static let storyboardId = 	"AERenderSearcherVC"
 	static let storyboardName =	"AERenderSearcherVC"
@@ -21,69 +23,36 @@ class AERenderSearcherVC :	UMViewController, UMTableCellDelegate {
 	@IBOutlet weak var lblAERender: NSTextField!
 	
 	// MARK: - Vars
-	var eligibleUrls =	[URL] ()
-	var selectedRow :	Int?
+	@Published var eligibleUrls =	[URL] ()
+	@Published var selectedRow :	Int?
+	@Published var currentPath :	String = BBAESettings.shared.aeRenderEngineUrl?.path ?? ""
+	@Published var hasSearched =	false
+	private var rootInstalled =		false
 	
-	// MARK: - Display
-	func displayAEREnderPath () {
-		let s = BBAESettings.shared.aeRenderEngineUrl?.path ?? "Not Set"
-		lblAERender.setValue (s)
+	func select (_ index: Int) {
+		selectedRow = index
+		BBAESettings.shared.aeRenderEngineUrl = eligibleUrls [index]
+		currentPath = eligibleUrls [index].path
 	}
 	
-	func displayData () {
-		displayAEREnderPath ()
-		drgAERender.atUrlDrag { urlList in
-			let url = urlList [0]
-			if url.name.lowercased () == "aerender" {
-				BBAESettings.shared.aeRenderEngineUrl = url
-				self.displayAEREnderPath ()
-			}
+	/// A dropped or chosen aerender joins the list and becomes the selection.
+	func useDropped (_ url: URL) {
+		guard url.name.lowercased () == "aerender" else {
+			UMAlert.ok (message: "Not aerender", informativeText: "Choose the aerender binary inside the After Effects folder.")
+			return
 		}
-	}
-	
-	// MARK: - Table
-	func setupTable () {
-		tabAERenderList.registerCell (nibName: UMTableCell_IconText.storyboardId,
-									  bundle: UMOmniaFrameworkBundle,
-									  cellId: UMTableCell_IconText.storyboardId)
-		tabAERenderList.setup (rowCount: { self.eligibleUrls.count },
-							   cellHandler: { index in
-			UMTableCell_IconText.getCell (self.tabAERenderList,
-									  id: self.eligibleUrls [index].path,
-									  text: self.eligibleUrls [index].parentName + " > AERender",
-									  icon: index == self.selectedRow ? Draw.getImage ("Btn__Ok_00000") : nil,
-									  isSelected: false, //index == self.selectedRow,
-									  delegate: self)!
-		},
-							   cellHeight: { _ in 28 },
-							   rowSelected: {
-			self.selectedRow = $0
-			if let selectedRow = self.selectedRow {
-				BBAESettings.shared.aeRenderEngineUrl = self.eligibleUrls [selectedRow]
-				self.displayAEREnderPath ()
-			}
-		})
-		tabAERenderList.wantsLayer = true
-		tabAERenderList.layer?.backgroundColor = NSColor.red.cgColor
+		if !eligibleUrls.contains (url) { eligibleUrls.append (url) }
+		if let i = eligibleUrls.firstIndex (of: url) { select (i) }
 	}
 	
 	func umTableCellRemove (id: String) {
-		//		<#code#>
 	}
-	
-
 	
 	// MARK: - View Cycle
-	override func appeared () {
-		
-	}
-	
 	override func willAppear () {
-		displayData ()
-	}
-	
-	override func loaded () {
-		setupTable ()
+		guard !rootInstalled else { return }
+		rootInstalled = true
+		bbaeInstallRoot (AERenderSearcherView (vc: self))
 	}
 	
 	// MARK: - Show
@@ -92,9 +61,11 @@ class AERenderSearcherVC :	UMViewController, UMTableCellDelegate {
 									viewControllerId: Self.storyboardId,
 									storyboardName: Self.storyboardName,
 									bundle: nil,
-									windowTitle: "AERender Wizard",
+									windowTitle: "Find aerender",
 									disableResize: false,
-									minHeight: 320) { vc in
+									minWidth: 520,
+									maxWidth: 1000,
+									minHeight: 440) { vc in
 		}
 	}
 
@@ -111,13 +82,10 @@ class AERenderSearcherVC :	UMViewController, UMTableCellDelegate {
 			UMProgressVC_Type0S.hide ()
 			XMain.execute { [weak self] in
 				guard let self else { return }
+				hasSearched = true
 				if let url = BBAESettings.shared.aeRenderEngineUrl {
-					let index = eligibleUrls.firstIndex (of: url)
-					tabAERenderList.selectRow (index,
-											   doCallback: false)
-					selectedRow = index
+					selectedRow = eligibleUrls.firstIndex (of: url)
 				}
-				tabAERenderList.reloadDataInMainThread ()
 			}
 		}
 	}
@@ -136,5 +104,80 @@ class AERenderSearcherVC :	UMViewController, UMTableCellDelegate {
 	
 	@IBAction func btnCancelPressed (_ sender: Any) {
 		close ()
+	}
+}
+
+
+// MARK: - SwiftUI
+
+struct AERenderSearcherView: View {
+	@ObservedObject var vc: AERenderSearcherVC
+
+	var body: some View {
+		VStack (spacing: 0) {
+			BBAESheetHeader (icon: "magnifyingglass",
+							 title: "Find aerender",
+							 subtitle: "aerender is the command-line renderer installed with After Effects.")
+			VStack (alignment: .leading, spacing: 10) {
+				UMUIInspectorRow ("Current",
+								  value: vc.currentPath.isEmpty ? "Not set" : vc.currentPath,
+								  isMonospaced: true,
+								  labelWidth: 80)
+				HStack (spacing: 10) {
+					BBAEFileDropZone (title: "Drop aerender here",
+									  fileName: nil,
+									  icon: "terminal",
+									  allowedExtensions: []) { [weak vc] url in
+						vc?.useDropped (url)
+					}
+					.frame (height: 100)
+					VStack (spacing: 6) {
+						UMUICapsuleButton ("Search This Mac", systemImage: "magnifyingglass", style: .accent, size: .normal) { [weak vc] in
+							guard let vc else { return }
+							vc.btnSearchPressed (vc)
+						}
+						.fixedSize ()
+						Text ("Scans the Applications folder")
+							.font (.system (size: 10))
+							.foregroundColor (.secondary)
+					}
+				}
+				UMUISubheading ("Found")
+				if vc.eligibleUrls.isEmpty {
+					Text (vc.hasSearched ? "No aerender found. Drop it above instead." : "Search, or drop the aerender binary above.")
+						.font (.system (size: 11))
+						.foregroundColor (.secondary)
+						.frame (maxWidth: .infinity, minHeight: 60)
+				} else {
+					ScrollView {
+						LazyVStack (spacing: 2) {
+							ForEach (Array (vc.eligibleUrls.enumerated ()), id: \.element) { index, url in
+								UMUIListRow (title: url.parentName,
+											 subtitle: url.path,
+											 systemImage: index == vc.selectedRow ? "checkmark.circle.fill" : "circle",
+											 selectionStyle: .solid,
+											 isSelected: index == vc.selectedRow,
+											 action: { [weak vc] in vc?.select (index) }) {
+									EmptyView ()
+								}
+							}
+						}
+					}
+				}
+				Spacer (minLength: 0)
+			}
+			.padding (16)
+			BBAESheetFooter (doneTitle: "Use Selected",
+							 onCancel: { [weak vc] in
+								 guard let vc else { return }
+								 vc.btnCancelPressed (vc)
+							 },
+							 onDone: { [weak vc] in
+								 guard let vc else { return }
+								 vc.btnOkPressed (vc)
+							 })
+		}
+		.background (BBAETheme.windowBackground)
+		.tint (.accentColor)
 	}
 }

@@ -36,11 +36,11 @@ Guide: `_Docs/UI_REDESIGN_PLAN.md`
 - ✅ Build green, push
 
 ## M5 — Global settings & rendering
-- ⏹️ Settings window → UMUISettingsGlobalView
-- ⏹️ Output modules list
-- ⏹️ AERender searcher
-- ⏹️ Rendering sheet
-- ⏹️ Build green, push
+- ✅ Settings window → UMUISettingsGlobalView
+- ✅ Output modules list
+- ✅ AERender searcher
+- ✅ Rendering sheet
+- ✅ Build green, push
 
 ## M6 — Behaviour improvements (Phase B)
 - ⏹️ Keyboard shortcuts

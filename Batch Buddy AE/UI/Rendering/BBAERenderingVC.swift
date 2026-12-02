@@ -11,7 +11,7 @@ import UMOmniaFramework
 
 // MARK: - SwiftUI Reactive Model
 class BBAERenderingModel : ObservableObject {
-	@Published var title: String = "Rendering..."
+	@Published var title: String = "Rendering"
 	@Published var record: String = ""
 	@Published var status: String = ""
 	@Published var stats: String = ""
@@ -53,7 +53,7 @@ class BBAERenderingModel : ObservableObject {
 	}
 	
 	func reset () {
-		title = "Rendering..."
+		title = "Rendering"
 		record = ""
 		status = ""
 		stats = ""
@@ -94,131 +94,84 @@ struct PremiumProgressBar : View {
 	}
 }
 
-// MARK: - SwiftUI Premium View
+// MARK: - SwiftUI View
 struct BBAERenderingView : View {
 	@ObservedObject var model: BBAERenderingModel
 	
 	var body: some View {
-		VStack (alignment: .leading, spacing: 14) {
-			// Header Area
-			HStack (spacing: 12) {
-				// Animated Rotating Circle Spinner
-				Circle ()
-					.trim (from: 0, to: 0.7)
-					.stroke (
-						LinearGradient (
-							gradient: Gradient (colors: [.accentColor, .accentColor.opacity (0.4)]),
-							startPoint: .topLeading,
-							endPoint: .bottomTrailing
-						),
-						style: StrokeStyle (lineWidth: 2.5, lineCap: .round)
-					)
-					.frame (width: 22, height: 22)
-					.rotationEffect (Angle (degrees: model.currentItemPercentage * 360 * 3))
-					.animation (.linear (duration: 1.5).repeatForever (autoreverses: false), value: model.currentItemPercentage)
-				
+		VStack (alignment: .leading, spacing: 0) {
+			HStack (spacing: 10) {
+				ProgressView ()
+					.controlSize (.small)
 				Text (model.title)
-					.font (.system (size: 14, weight: .bold, design: .rounded))
-					.foregroundColor (.primary)
+					.font (.system (size: 13, weight: .semibold))
 					.lineLimit (1)
-				
 				Spacer ()
-				
-				// Batch Index Badge
 				Text (model.counterString)
-					.font (.system (size: 10, weight: .semibold, design: .monospaced))
-					.padding (.horizontal, 8)
-					.padding (.vertical, 3)
-					.background (Color.accentColor.opacity (0.15))
-					.cornerRadius (6)
-					.foregroundColor (.accentColor)
-			}
-			
-			// Active Record Card
-			VStack (alignment: .leading, spacing: 6) {
-				Text (model.record.isEmpty ? "Preparing Composition..." : model.record)
-					.font (.system (size: 13, weight: .semibold, design: .rounded))
-					.foregroundColor (.primary)
-					.lineLimit (1)
-				
-				HStack (spacing: 6) {
-					Text (model.status.isEmpty ? "Setting up..." : model.status)
-						.font (.system (size: 11))
-						.foregroundColor (.secondary)
-					
-					if !model.stats.isEmpty {
-						Spacer ()
-						Text (model.stats)
-							.font (.system (size: 10, weight: .medium, design: .monospaced))
-							.foregroundColor (.accentColor)
-					}
-				}
-			}
-			.padding (12)
-			.background (Color.primary.opacity (0.05))
-			.cornerRadius (8)
-			
-			// Progress Bars
-			VStack (spacing: 12) {
-				// Item Progress
-				VStack (alignment: .leading, spacing: 4) {
-					HStack {
-						Text ("Active Slide / Frame")
-							.font (.system (size: 10, weight: .semibold))
-							.foregroundColor (.secondary)
-						Spacer ()
-						Text (model.itemPercentageString)
-							.font (.system (size: 11, weight: .bold, design: .monospaced))
-							.foregroundColor (.primary)
-					}
-					PremiumProgressBar (value: model.currentItemPercentage, color: .accentColor)
-				}
-				
-				// Global Progress
-				VStack (alignment: .leading, spacing: 4) {
-					HStack {
-						Text ("Total Batch Progress")
-							.font (.system (size: 10, weight: .semibold))
-							.foregroundColor (.secondary)
-						Spacer ()
-						Text (model.globalPercentageString)
-							.font (.system (size: 11, weight: .bold, design: .monospaced))
-							.foregroundColor (.accentColor)
-					}
-					PremiumProgressBar (value: model.globalProgress, color: .accentColor)
-				}
-			}
-			
-			// Footer Statistics
-			HStack {
-				// ETA Widget
-				if !model.etaString.isEmpty {
-					HStack (spacing: 5) {
-						Image (systemName: "clock")
-							.font (.system (size: 10))
-						Text (model.etaString)
-							.font (.system (size: 11, design: .rounded))
-					}
+					.font (.system (size: 11, weight: .medium).monospacedDigit ())
 					.foregroundColor (.secondary)
-				}
-				
-				Spacer ()
-				
-				// File Size Widget
-				if !model.fileSize.isEmpty {
-					HStack (spacing: 5) {
-						Image (systemName: "doc.zipper")
-							.font (.system (size: 10))
-						Text (model.fileSize)
-							.font (.system (size: 11, weight: .semibold, design: .monospaced))
+			}
+			.padding (.horizontal, 16)
+			.padding (.vertical, 12)
+			BBAEHairline ()
+			VStack (alignment: .leading, spacing: 14) {
+				VStack (alignment: .leading, spacing: 4) {
+					Text (model.record.isEmpty ? "Preparing comp" : model.record)
+						.font (.system (size: 12, weight: .semibold))
+						.lineLimit (1)
+						.truncationMode (.middle)
+					HStack (spacing: 6) {
+						Text (model.status.isEmpty ? "Setting up" : model.status)
+							.font (.system (size: 11))
+							.foregroundColor (.secondary)
+							.lineLimit (1)
+						Spacer (minLength: 8)
+						if !model.stats.isEmpty {
+							Text (model.stats)
+								.font (.system (size: 11).monospacedDigit ())
+								.foregroundColor (.secondary)
+						}
 					}
-					.foregroundColor (.accentColor)
+				}
+				.padding (10)
+				.frame (maxWidth: .infinity, alignment: .leading)
+				.background (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).fill (BBAETheme.cardBackground))
+				progressRow ("Current Item", value: model.currentItemPercentage, percent: model.itemPercentageString)
+				progressRow ("Batch", value: model.globalProgress, percent: model.globalPercentageString)
+			}
+			.padding (16)
+			Spacer (minLength: 0)
+			BBAEHairline ()
+			HStack (spacing: 12) {
+				Label (model.etaString.isEmpty ? "Estimating time" : model.etaString, systemImage: "clock")
+				Spacer ()
+				if !model.fileSize.isEmpty {
+					Label (model.fileSize, systemImage: "doc")
+						.font (.system (size: 11).monospacedDigit ())
 				}
 			}
-			.padding (.top, 2)
+			.font (.system (size: 11))
+			.foregroundColor (.secondary)
+			.padding (.horizontal, 16)
+			.padding (.vertical, 8)
 		}
-		.padding (20)
 		.frame (width: 440, height: 260)
+		.background (BBAETheme.windowBackground)
+		.tint (.accentColor)
+	}
+	
+	private func progressRow (_ title: String, value: Double, percent: String) -> some View {
+		VStack (alignment: .leading, spacing: 4) {
+			HStack {
+				Text (title)
+					.font (.system (size: 11))
+					.foregroundColor (.secondary)
+				Spacer ()
+				Text (percent)
+					.font (.system (size: 11, weight: .medium).monospacedDigit ())
+			}
+			PremiumProgressBar (value: value, color: .accentColor)
+		}
 	}
 }
 

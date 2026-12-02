@@ -64,8 +64,11 @@ class BBAESettingsVC :	UMViewController,
 		UMWindowsGroup.shared.show (id: "media.ulti.bbae.BBAESettingsVC",
 									viewControllerId: Self.storyboardId,
 									storyboardName: Self.storyboardName,
-									windowTitle: "BBAE Settings",
-									disableResize: false) { vc in
+									windowTitle: "Settings",
+									disableResize: false,
+									minWidth: 680,
+									maxWidth: 1200,
+									minHeight: 480) { vc in
 			guard let vc = vc as? Self else { return }
 			vc.goToTab = goToTab
 			if let goToTab = goToTab {
@@ -105,49 +108,36 @@ struct BBAESettingsView: View {
 	
 	var body: some View {
 		VStack(spacing: 0) {
-			// Segmented Bar at the top for Tab selection
-			UMUISegmentedBar(
-				options: BBAESettingsVC.Tab.allCases.map { $0.rawValue },
-				selection: $selectedTab
-			)
-			.padding(.horizontal, 16)
-			.padding(.top, 14)
-			
-			UMUIVSpacer(12)
-			
-			// Main Tab View
-			Group {
-				switch selectedTab {
-				case BBAESettingsVC.Tab.general.rawValue:
+			UMUISettingsGlobalView(selectedPane: $selectedTab,
+								   sidebarWidth: 200,
+								   chrome: .plain) {
+				UMUISettingPaneView(id: BBAESettingsVC.Tab.general.rawValue,
+									icon: "gearshape",
+									name: "General") {
 					BBAESettingsGeneralView()
-				case BBAESettingsVC.Tab.rendering.rawValue:
+						.id(refreshID)
+				}
+				UMUISettingPaneView(id: BBAESettingsVC.Tab.rendering.rawValue,
+									icon: "play.rectangle",
+									name: "Rendering",
+									badge: !BBAESettings.shared.aeRenderExists()) {
 					BBAESettingsRenderingView(vc: vc)
-				case BBAESettingsVC.Tab.caches.rawValue:
+						.id(refreshID)
+				}
+				UMUISettingPaneView(id: BBAESettingsVC.Tab.caches.rawValue,
+									icon: "internaldrive",
+									name: "Caches") {
 					BBAESettingsCachesView()
-				default:
-					EmptyView()
+						.id(refreshID)
 				}
 			}
-			.frame(maxWidth: .infinity, maxHeight: .infinity)
-			.id(refreshID)
-			
-			UMUIVSpacer(8)
-			
-			// Footer close button
-			HStack {
-				Spacer()
-				UMUIMiniButton("OK", style: .accent) {
-					vc.close()
-				}
-				.frame(width: 80)
-				.lineLimit(1)
-				.fixedSize()
-				Spacer()
-			}
-			.padding(.bottom, 14)
+			BBAESheetFooter(onDone: { [weak vc] in
+				vc?.close()
+			})
 		}
-		.frame(minWidth: 480, minHeight: 420)
-		.background(Color.darkGray.opacity(0.05))
+		.frame(minWidth: 680, minHeight: 480)
+		.background(BBAETheme.windowBackground)
+		.tint(.accentColor)
 		.onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("BBAESettingsChanged"))) { _ in
 			self.refreshID = UUID()
 		}
@@ -182,7 +172,7 @@ struct BBAESettingsGeneralView: View {
 					UMUIVSpacer(4)
 					
 					UMUITextField(
-						label: "Newline code:",
+						label: "Newline code",
 						placeholder: "%RET%",
 						value: Binding(
 							get: { carriageReturnStr },
@@ -193,19 +183,19 @@ struct BBAESettingsGeneralView: View {
 							}
 						),
 						size: .small,
-						labelWidth: 100
+						labelWidth: 160
 					)
 				}
 				.padding(10)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+				.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 			}
 			
 			UMUISection("Video Settings") {
 				VStack(alignment: .leading, spacing: 10) {
 					HStack(spacing: 8) {
 						UMUISlider(
-							label: "Poster Frame At:",
+							label: "Poster Frame At",
 							value: Binding(
 								get: { posterFrame },
 								set: { val in
@@ -216,10 +206,10 @@ struct BBAESettingsGeneralView: View {
 							),
 							range: 0...100,
 							size: .small,
-							labelWidth: 100
+							labelWidth: 160
 						)
 						
-						Text("\(Int(posterFrame))% of Video")
+						Text("\(Int(posterFrame))% of video").monospacedDigit()
 							.font(.system(size: 11))
 							.foregroundColor(.secondary)
 							.frame(width: 80, alignment: .leading)
@@ -227,7 +217,7 @@ struct BBAESettingsGeneralView: View {
 				}
 				.padding(10)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+				.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 			}
 			
 			Spacer()
@@ -257,9 +247,9 @@ struct BBAESettingsRenderingView: View {
 			UMUISection("After Effects Engine") {
 				VStack(alignment: .leading, spacing: 8) {
 					HStack(spacing: 8) {
-						Text("Render Engine:")
+						Text("Render Engine")
 							.font(.system(size: 11))
-							.frame(width: 120, alignment: .leading)
+							.frame(width: 160, alignment: .leading)
 						
 						UMUIMiniButton(
 							engineButtonTitle,
@@ -279,15 +269,15 @@ struct BBAESettingsRenderingView: View {
 				}
 				.padding(10)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+				.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 			}
 			
 			UMUISection("Templates") {
 				VStack(alignment: .leading, spacing: 8) {
 					HStack(spacing: 8) {
-						Text("Render Settings:")
+						Text("Render Settings")
 							.font(.system(size: 11))
-							.frame(width: 120, alignment: .leading)
+							.frame(width: 160, alignment: .leading)
 						
 						Picker("", selection: Binding(
 							get: { defaultRenderSettings },
@@ -318,9 +308,9 @@ struct BBAESettingsRenderingView: View {
 					}
 					
 					HStack(spacing: 8) {
-						Text("Output Module:")
+						Text("Output Module")
 							.font(.system(size: 11))
-							.frame(width: 120, alignment: .leading)
+							.frame(width: 160, alignment: .leading)
 						
 						Picker("", selection: Binding(
 							get: { defaultOutputSettingsId },
@@ -354,7 +344,7 @@ struct BBAESettingsRenderingView: View {
 				}
 				.padding(10)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+				.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 			}
 			
 			UMUISection("Rendering Options") {
@@ -379,7 +369,7 @@ struct BBAESettingsRenderingView: View {
 					
 					HStack(spacing: 8) {
 						UMUISlider(
-							label: "Delay Before Rendering:",
+							label: "Delay Before Rendering",
 							value: Binding(
 								get: { autoSaveDelay },
 								set: { val in
@@ -390,10 +380,10 @@ struct BBAESettingsRenderingView: View {
 							),
 							range: 3...30,
 							size: .small,
-							labelWidth: 140
+							labelWidth: 160
 						)
 						
-						Text("\(Int(autoSaveDelay))s")
+						Text("\(Int(autoSaveDelay)) s").monospacedDigit()
 							.font(.system(size: 11))
 							.foregroundColor(.secondary)
 							.frame(width: 40, alignment: .leading)
@@ -401,7 +391,7 @@ struct BBAESettingsRenderingView: View {
 				}
 				.padding(10)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+				.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 			}
 			
 			Spacer()
@@ -470,7 +460,7 @@ struct BBAESettingsCachesView: View {
 			UMUISection("After Effects Caches") {
 				VStack(spacing: 10) {
 					CacheDropZone(
-						label: "Disk Cache:",
+						label: "Disk Cache",
 						path: cachePaths[0],
 						hasWarning: cacheWarnings[0]
 					) { url in
@@ -480,7 +470,7 @@ struct BBAESettingsCachesView: View {
 					}
 					
 					CacheDropZone(
-						label: "Media Cache DB:",
+						label: "Media Cache DB",
 						path: cachePaths[1],
 						hasWarning: cacheWarnings[1]
 					) { url in
@@ -490,7 +480,7 @@ struct BBAESettingsCachesView: View {
 					}
 					
 					CacheDropZone(
-						label: "Media Cache:",
+						label: "Media Cache",
 						path: cachePaths[2],
 						hasWarning: cacheWarnings[2]
 					) { url in
@@ -500,7 +490,7 @@ struct BBAESettingsCachesView: View {
 					}
 				}
 				.padding(10)
-				.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+				.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 			}
 			
 			UMUISection("Cache Options") {
@@ -516,7 +506,7 @@ struct BBAESettingsCachesView: View {
 				}
 				.padding(10)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(UMUIBoxView(cornerRadius: 6, borderWidth: 1, backColor: Color.boxGray.opacity(0.15), foreColor: Color.gray.opacity(0.2)))
+				.background(RoundedRectangle(cornerRadius: BBAETheme.cardRadius).fill(BBAETheme.cardBackground))
 			}
 			
 			Spacer()
@@ -558,7 +548,7 @@ struct CacheDropZone: View {
 		HStack(spacing: 8) {
 			Text(label)
 				.font(.system(size: 11))
-				.frame(width: 120, alignment: .leading)
+				.frame(width: 160, alignment: .leading)
 			
 			// Drop Target Area
 			HStack {
