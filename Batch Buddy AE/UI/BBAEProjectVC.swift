@@ -46,6 +46,45 @@ class BBAEProjectVC :	UMViewController, ObservableObject {
 	/// Bumped to force `BBAERecordListView` to re-render (e.g. after add/remove).
 	@Published var listRefreshId = UUID()
 	
+	// MARK: - UI State (three-column window)
+	/// Selected records in the list (UI only). The last clicked one is `primarySelectionId`.
+	@Published var selectedRecordIds: Set<String> = []
+	@Published var primarySelectionId: String? = nil
+	@Published var showSidebar = true
+	@Published var showInspector = true
+	
+	var primarySelectedRecord: BBAERecord? {
+		guard let id = primarySelectionId else { return nil }
+		return project.recordList.first { $0.id == id }
+	}
+	
+	var selectedRecords: [BBAERecord] {
+		project.recordList.filter { selectedRecordIds.contains ($0.id) }
+	}
+	
+	/// Click selection: plain click selects one, ⌘ toggles, ⇧ extends the range.
+	func select (recordId id: String, in list: [BBAERecord]) {
+		let flags = NSEvent.modifierFlags
+		if flags.contains (.command) {
+			if selectedRecordIds.contains (id) {
+				selectedRecordIds.remove (id)
+				if primarySelectionId == id { primarySelectionId = selectedRecordIds.first }
+			} else {
+				selectedRecordIds.insert (id)
+				primarySelectionId = id
+			}
+		} else if flags.contains (.shift),
+				  let anchor = primarySelectionId,
+				  let a = list.firstIndex (where: { $0.id == anchor }),
+				  let b = list.firstIndex (where: { $0.id == id }) {
+			let range = min (a, b) ... max (a, b)
+			selectedRecordIds = Set (list[range].map { $0.id })
+		} else {
+			selectedRecordIds = [id]
+			primarySelectionId = id
+		}
+	}
+	
 	// MARK: - Record Store Cache
 	/// Caches `BBAERecordObservable` per record ID so observers survive list refreshes.
 	private var storeCache: [String: BBAERecordObservable] = [:]
@@ -220,9 +259,9 @@ Would you like me to search it?
 									viewControllerId: Self.storyboardId,
 									windowTitle: bbaeProject.name,
 									disableResize: false,
-									minWidth: 640,
-									maxWidth: 960,
-									minHeight: 480) { vc in
+									minWidth: 960,
+									maxWidth: 4000,
+									minHeight: 560) { vc in
 			guard let vc = vc as? Self else { return }
 			vc.project = bbaeProject
 			vc.isNew = isNew
@@ -252,6 +291,10 @@ Would you like me to search it?
 		project.recordList.append (newRecord)
 		project.save ()
 		updateLiveData ()
+		XMain.execute { [weak self] in
+			self?.selectedRecordIds = [newRecord.id]
+			self?.primarySelectionId = newRecord.id
+		}
 	}
 	
 	@IBAction func btnRenderPressed (_ sender: Any) {
@@ -317,6 +360,8 @@ Would you like me to search it?
 	func removeRecordFromList(_ id: String) {
 		project.recordList.removeAll { $0.id == id }
 		storeCache.removeValue(forKey: id)
+		selectedRecordIds.remove (id)
+		if primarySelectionId == id { primarySelectionId = nil }
 		project.save()
 		updateLiveData()
 	}
@@ -376,183 +421,231 @@ extension BBAEProjectVC :	NSTextDelegate,
 	}
 }
 
+
 // MARK: - SwiftUI Root View
-struct BBAEProjectView : View {
+
+/// Project window: in-content top bar, three columns (sidebar, records, inspector), status bar.
+struct BBAEProjectView: View {
 	@ObservedObject var vc: BBAEProjectVC
-	
+
 	var body: some View {
-		VStack(spacing: 0) {
-			BBAEProjectHeaderView(vc: vc)
-			
-			BBAERecordListView(vc: vc)
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-			
-			BBAEProjectFooterView(vc: vc)
+		VStack (spacing: 0) {
+			BBAEProjectTopBar (vc: vc)
+			UMUIThreeColumnSplitView (showSidebar: $vc.showSidebar,
+									  showInspector: $vc.showInspector,
+									  sidebarWidth: UMUIColumnWidth (min: 200, ideal: 230, max: 320),
+									  inspectorWidth: UMUIColumnWidth (min: 320, ideal: 380, max: 560),
+									  contentMinWidth: 380) {
+				BBAEProjectSidebar (vc: vc)
+			} content: {
+				BBAERecordListView (vc: vc)
+			} inspector: {
+				BBAERecordInspectorView (vc: vc)
+			}
+			BBAEProjectStatusBar (vc: vc)
 		}
-		.background(Color(NSColor(deviceWhite: 0.13, alpha: 1)))
+		.background (BBAETheme.windowBackground)
+		.tint (.accentColor)
 	}
 }
 
-// MARK: - Header View
-struct BBAEProjectHeaderView: View {
+// MARK: - Top Bar
+
+struct BBAEProjectTopBar: View {
 	@ObservedObject var vc: BBAEProjectVC
-	
+
+	private var toRenderCount: Int {
+		vc.project.recordList.filter { $0.status == .toBeRendered }.count
+	}
+
 	var body: some View {
-		HStack(spacing: 10) {
-			// Search Input
-			UMUITextField(
-				placeholder: "Search...",
-				value: Binding(
-					get: { vc.searchText },
-					set: { newValue in
-						vc.searchText = newValue
-						vc.performSearch()
-					}
-				),
-				size: .small
-			)
-			.frame(width: 140)
-			
-			// Templates Filter Picker
-			Picker("", selection: Binding(
-				get: { vc.searchComp },
-				set: { newValue in
-					vc.searchComp = newValue
-					vc.performSearch()
-				}
-			)) {
-				Text("All Comp Templates").tag("*")
-				ForEach(vc.project.compList, id: \.id) { comp in
-					Text(comp.name).tag(comp.id)
-				}
+		BBAETopBar {
+			UMUIIconToggle ("sidebar.left", isOn: $vc.showSidebar, help: "Show or hide the sidebar")
+			HStack (spacing: 4) {
+				Image (systemName: "magnifyingglass")
+					.font (.system (size: 11))
+					.foregroundColor (.secondary)
+				UMUITextField (placeholder: "Search records",
+							   value: Binding (get: { vc.searchText },
+											   set: { [weak vc] newValue in
+												   vc?.searchText = newValue
+												   vc?.performSearch ()
+											   }),
+							   size: .small,
+							   isClearable: true)
 			}
-			.pickerStyle(MenuPickerStyle())
-			.frame(width: 140)
-			
-			// Pending Only Toggle Button
-			UMUIMiniButton(
-				style: vc.showToBeRenderedOnly ? .accent : .gray,
-				action: {
-					vc.showToBeRenderedOnly.toggle()
-					vc.updateLiveData()
-				}
-			) {
-				HStack(spacing: 4) {
-					if let nsImg = Draw.getImage(vc.showToBeRenderedOnly ? "Icon_Render_00001" : "Icon_Render_00000") {
-						Image(nsImage: nsImg)
-							.resizable()
-							.aspectRatio(contentMode: .fit)
-							.frame(width: 12, height: 12)
-					}
-					Text("Pending")
-						.font(.system(size: 11))
-						.lineLimit(1)
-				}
+			.frame (width: 220)
+		} center: {
+			Text (vc.project?.name ?? "")
+				.font (.system (size: 13, weight: .semibold))
+				.lineLimit (1)
+				.truncationMode (.middle)
+				.frame (maxWidth: 260)
+		} trailing: {
+			UMUISegmentedBar (options: ["List", "Cards"],
+							  selection: Binding (get: { vc.displayMode == .compact ? "List" : "Cards" },
+												  set: { [weak vc] newValue in
+													  guard let vc else { return }
+													  let wantsCompact = newValue == "List"
+													  if wantsCompact != (vc.displayMode == .compact) {
+														  vc.btnCompactPressed (vc)
+													  }
+												  }),
+							  size: .small,
+							  iconProvider: { $0 == "List" ? "list.bullet" : "rectangle.grid.1x2" })
+				.fixedSize ()
+				.help ("List shows one line per record, Cards show the fields inline")
+			UMUICapsuleButton (toRenderCount > 0 ? "Render \(toRenderCount)" : "Render",
+							   systemImage: "play.fill",
+							   style: .accent,
+							   size: .small) { [weak vc] in
+				guard let vc else { return }
+				vc.btnRenderPressed (vc)
 			}
-			.fixedSize(horizontal: true, vertical: false)
-			
-			// Compact Mode Toggle Button
-			UMUIMiniButton(
-				vc.displayMode == .normal ? "Compact" : "Normal",
-				systemImage: vc.displayMode == .normal ? "square.dashed.inset.filled" : "list.bullet.rectangle",
-				style: .gray,
-				action: {
-					vc.btnCompactPressed(vc)
-				}
-			)
-			.fixedSize(horizontal: true, vertical: false)
-			
-			UMUIMiniButton("Templates", systemImage: "doc.text", style: .gray) {
-				vc.btnTemplates(vc)
-			}
-			.fixedSize(horizontal: true, vertical: false)
-			
-			UMUIMiniButton("Panel", systemImage: "rectangle.3.group", style: .gray) {
-				vc.btnTemplatePanelPressed(vc)
-			}
-			.fixedSize(horizontal: true, vertical: false)
-			
-			Spacer()
+			.fixedSize ()
+			.help ("Render every record marked To Render")
+			UMUIIconToggle ("sidebar.right", isOn: $vc.showInspector, help: "Show or hide the inspector")
 		}
-		.padding(.horizontal, 12)
-		.padding(.vertical, 8)
-		.background(Color.mildDarkGray)
 	}
 }
 
-// MARK: - Footer View
-struct BBAEProjectFooterView: View {
+// MARK: - Sidebar
+
+struct BBAEProjectSidebar: View {
 	@ObservedObject var vc: BBAEProjectVC
-	
+
+	private var records: [BBAERecord] { vc.project?.recordList ?? [] }
+
 	var body: some View {
-		HStack(spacing: 8) {
-			// Switch for Render All
-			UMUIMiniSwitch(
-				"Render All",
-				isOn: Binding(
-					get: { vc.renderAll },
-					set: { newValue in
-						vc.renderAll = newValue
-						vc.itemFoundList().forEach {
-							$0.status = newValue ? .toBeRendered : .rendered
+		VStack (spacing: 0) {
+			ScrollView (.vertical, showsIndicators: false) {
+				VStack (alignment: .leading, spacing: 1) {
+					BBAESidebarCaption ("Records")
+					sidebarRow (title: "All Records",
+								icon: "tray.full",
+								count: records.count,
+								selected: !vc.showToBeRenderedOnly) { [weak vc] in
+						vc?.showToBeRenderedOnly = false
+						vc?.updateLiveData ()
+					}
+					sidebarRow (title: "To Render",
+								icon: "circle.dashed",
+								count: records.filter { $0.status == .toBeRendered }.count,
+								selected: vc.showToBeRenderedOnly,
+								highlighted: true) { [weak vc] in
+						vc?.showToBeRenderedOnly = true
+						vc?.updateLiveData ()
+					}
+
+					BBAESidebarCaption ("Comps")
+					sidebarRow (title: "All Comps",
+								icon: "square.grid.2x2",
+								count: records.count,
+								selected: vc.searchComp == "*") { [weak vc] in
+						vc?.searchComp = "*"
+						vc?.performSearch ()
+					}
+					ForEach (vc.project?.compList ?? [], id: \.id) { comp in
+						sidebarRow (title: comp.name,
+									icon: comp.isGroup == true ? "square.stack.3d.up" : "film",
+									count: records.filter { $0.compId == comp.id }.count,
+									selected: vc.searchComp == comp.id) { [weak vc] in
+							vc?.searchComp = comp.id
+							vc?.performSearch ()
 						}
-						vc.updateLiveData()
 					}
-				)
-			)
-			.fixedSize(horizontal: true, vertical: false)
-			
-			UMUIHSpacer(8)
-			
-			// Items count text
-			Text(vc.itemsCountText)
-				.font(.system(size: 11, weight: .medium, design: .rounded))
-				.foregroundColor(.secondary)
-				.lineLimit(1)
-				.fixedSize(horizontal: true, vertical: false)
-			
-			// Status messages
-			if !vc.statusText.isEmpty {
-				Text(vc.statusText)
-					.font(.system(size: 11, design: .monospaced))
-					.foregroundColor(.accentColor)
-					.padding(.horizontal, 8)
-					.padding(.vertical, 2)
-					.background(Color.accentColor.opacity(0.15))
-					.cornerRadius(4)
-					.lineLimit(1)
-					.fixedSize(horizontal: true, vertical: false)
+
+					BBAESidebarCaption ("Project")
+					actionRow (title: "Comp Templates", icon: "doc.text") { [weak vc] in
+						guard let vc else { return }
+						vc.btnTemplates (vc)
+					}
+					actionRow (title: "Template Panel", icon: "rectangle.3.group") { [weak vc] in
+						guard let vc else { return }
+						vc.btnTemplatePanelPressed (vc)
+					}
+					actionRow (title: "Colors", icon: "paintpalette") { [weak vc] in
+						guard let vc else { return }
+						vc.btnColorsPressed (vc)
+					}
+					actionRow (title: "Output Folder", icon: "folder") { [weak vc] in
+						guard let vc else { return }
+						vc.btnRenderFolderPressed (vc)
+					}
+					actionRow (title: "Project Settings", icon: "gearshape") { [weak vc] in
+						guard let vc else { return }
+						vc.btnProjectSettingsPressed (vc)
+					}
+					actionRow (title: "Open in After Effects", icon: "arrow.up.forward.app") { [weak vc] in
+						vc?.project?.openAEproject ()
+					}
+				}
+				.padding (.horizontal, 8)
+				.padding (.bottom, 8)
 			}
-			
-			Spacer()
-			
-			UMUIMiniButton("New", systemImage: "plus", style: .gray) {
-				vc.btnaddItemPressed(vc)
+			BBAEHairline ()
+			UMUICapsuleButton ("Add Record", systemImage: "plus", style: .accent, size: .normal) { [weak vc] in
+				guard let vc else { return }
+				vc.btnaddItemPressed (vc)
 			}
-			.fixedSize(horizontal: true, vertical: false)
-			
-			UMUIMiniButton("Colors", systemImage: "paintpalette", style: .gray) {
-				vc.btnColorsPressed(vc)
-			}
-			.fixedSize(horizontal: true, vertical: false)
-			
-			UMUIMiniButton("Output", systemImage: "folder", style: .gray) {
-				vc.btnRenderFolderPressed(vc)
-			}
-			.fixedSize(horizontal: true, vertical: false)
-			
-			UMUIMiniButton("Project", systemImage: "gearshape", style: .gray) {
-				vc.btnProjectSettingsPressed(vc)
-			}
-			.fixedSize(horizontal: true, vertical: false)
-			
-			UMUIMiniButton("Render", systemImage: "play.fill", style: .accent) {
-				vc.btnRenderPressed(vc)
-			}
-			.fixedSize(horizontal: true, vertical: false)
+			.frame (maxWidth: .infinity)
+			.padding (10)
+			.help ("Add a record using the last used comp (⌘N)")
 		}
-		.padding(.horizontal, 12)
-		.padding(.vertical, 6)
-		.background(Color.mildDarkGray)
+		.background (BBAETheme.windowBackground)
+	}
+
+	private func sidebarRow (title: String,
+							 icon: String,
+							 count: Int,
+							 selected: Bool,
+							 highlighted: Bool = false,
+							 action: @escaping () -> Void) -> some View {
+		UMUIListRow (title: title,
+					 systemImage: icon,
+					 selectionStyle: .solid,
+					 isSelected: selected,
+					 action: action) {
+			BBAECountBadge (count: count, highlighted: highlighted && count > 0)
+		}
+	}
+
+	private func actionRow (title: String, icon: String, action: @escaping () -> Void) -> some View {
+		UMUIListRow (title: title,
+					 systemImage: icon,
+					 selectionStyle: .subtle,
+					 isSelected: false,
+					 action: action) {
+			EmptyView ()
+		}
+	}
+}
+
+// MARK: - Status Bar
+
+struct BBAEProjectStatusBar: View {
+	@ObservedObject var vc: BBAEProjectVC
+
+	var body: some View {
+		BBAEStatusBar {
+			Text (vc.itemsCountText)
+				.lineLimit (1)
+			if !vc.statusText.isEmpty {
+				BBAEHairline (vertical: true).frame (height: 12)
+				Text (vc.statusText)
+					.foregroundColor (.accentColor)
+					.lineLimit (1)
+					.truncationMode (.middle)
+			}
+		} trailing: {
+			if let folder = vc.project?.renderFolder {
+				Image (systemName: "folder")
+				Text (folder.path)
+					.lineLimit (1)
+					.truncationMode (.head)
+					.frame (maxWidth: 360, alignment: .trailing)
+					.help ("Output folder: \(folder.path)")
+			}
+		}
 	}
 }

@@ -2,7 +2,8 @@
 //  BBAERecordRowView.swift
 //  Batch Buddy AE
 //
-//  Created by Antigravity on 22/06/2026.
+//  Record row for the project list, plus the pieces shared with the inspector:
+//  record actions, comp picker and the field list.
 //
 
 import SwiftUI
@@ -11,422 +12,303 @@ import UMUIControls
 import UniformTypeIdentifiers
 import UMMovie
 
-// MARK: - BBAERecordRowView
+// MARK: - Actions (shared by list row, context menu and inspector)
 
-/// Main SwiftUI view for a single record in the project list.
-/// Supports both `.normal` (inline fields) and `.compact` (summary row) display modes.
-struct BBAERecordRowView: View {
+enum BBAERecordActions {
 
-    @ObservedObject var store: BBAERecordObservable
-    @ObservedObject var vc: BBAEProjectVC
+	static func render (_ record: BBAERecord, project: BBAEProject, vc: BBAEProjectVC) {
+		guard project.aepFilePresent () else {
+			UMAlert.ok (message: "Alert", informativeText: "After Effects file (AEP) missing.")
+			return
+		}
+		guard let comp = project.getComp (withId: record.compId) else {
+			UMAlert.ok (message: "Alert", informativeText: "No Comp with this Id")
+			return
+		}
+		guard BBAESettings.shared.aeRenderExists () else {
+			UMAlert.ok (message: "Alert", informativeText: "AERender not present.")
+			return
+		}
+		BBAERenderingVC.showSheet (currentController: vc)
+		Queue.execute { [weak vc] in
+			guard License.licenseValidated else {
+				XMain.execute { BBAERenderingVC.hide () }
+				XMain.execute (after: 0.5) {
+					UMAlert.ok (message: "Warning", informativeText: "Unlicensed.")
+				}
+				return
+			}
+			project.renderedCount = 0
+			if comp.isGroup == true {
+				project.toBeRenderedCount = comp.compGroupList?.filter { $0.active }.count ?? 0
+			} else {
+				project.toBeRenderedCount = 1
+			}
+			BBAERenderingVC.setTotalCount (project.toBeRenderedCount)
 
-    // Local state mirrors
-    @State private var compId: String
-    @State private var isActiveForRendering: Bool
-    @State private var outputModuleText: String
-    @State private var displayMode: BBAERecord.DisplayMode
+			record.status = .rendering
+			project.notifyUpdate ()
+			project.renderRecord (record) { success, error in
+				XMain.execute { BBAERenderingVC.hide () }
+				record.status = success ? .rendered : .toBeRendered
+				XMain.execute { vc?.updateLiveData () }
+				if !success {
+					XMain.execute (after: 0.5) {
+						UMAlert.ok (message: "After Effects Render Error", informativeText: error)
+					}
+				}
+			}
+		}
+	}
 
-    // Aesthetic additions
-    @State private var isHovered: Bool = false
-    @State private var isPulsing: Bool = false
+	static func saveToDisk (_ record: BBAERecord, project: BBAEProject, vc: BBAEProjectVC) {
+		guard let comp = project.getComp (withId: record.compId) else { return }
+		UMProgressVC_Type0.show (currentController: vc,
+								 imgProgressPrefix: "BBAE_Progress_",
+								 status: "Saving Data...")
+		Queue.execute {
+			record.prepareFiles (inProject: project, comp: comp)
+			UMProgressVC_Type0.hide ()
+		}
+	}
 
-    init(store: BBAERecordObservable, vc: BBAEProjectVC) {
-        self.store = store
-        self.vc = vc
-        let r = store.record
-        _compId = State(initialValue: r.compId ?? "*")
-        _isActiveForRendering = State(initialValue: r.status != .dontRender)
-        _displayMode = State(initialValue: r.displayMode)
-        _outputModuleText = State(initialValue: Self.computeOutputModule(record: r, project: store.project))
-    }
+	static func revealInFinder (_ record: BBAERecord, project: BBAEProject) {
+		let renderFileUrl = project.renderFileUrl (record, templateGroup: nil, fileExtension: "")
+		fu_showInFinder (renderFileUrl.parent)
+	}
 
-    var body: some View {
-        VStack(spacing: 0) {
-            if displayMode == .compact {
-                compactRow
-            } else {
-                normalRow
-            }
-        }
-        .background(backgroundForStatus(store.record.status, isHovered: isHovered))
-        .cornerRadius(10)
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-        )
-        .padding(.horizontal, 12)
-        .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.15)) {
-                self.isHovered = hovering
-            }
-        }
-        .onChange(of: store.refreshToken) { _ in
-            syncState()
-        }
-    }
+	static func openTemplate (_ record: BBAERecord, project: BBAEProject) {
+		BBAETemplateListVC.showWindow (bbaeProject: project,
+									   selectedTemplateId: record.compId)
+	}
 
-    // MARK: - Compact Row
+	static func setStatus (_ records: [BBAERecord], _ status: BBAERecord.Status, vc: BBAEProjectVC) {
+		records.forEach { $0.status = status }
+		vc.project.save ()
+		vc.project.notifyUpdate ()
+		vc.updateLiveData ()
+	}
 
-    private var compactRow: some View {
-        HStack(spacing: 10) {
+	static func outputModule (record: BBAERecord, project: BBAEProject) -> String {
+		guard let template = project.getComp (withId: record.compId) else { return "" }
+		if template.isGroup == true {
+			let t = template.compGroupList?.count ?? 0
+			let nActive = template.compGroupList?.filter { $0.active }.count ?? 0
+			return "Group, \(nActive) of \(t) active"
+		}
+		return template.outputModule () ?? ""
+	}
 
-            // Status icon
-            statusDot(store.record.status)
-                .frame(width: 10, height: 10)
+	static func subtitle (record: BBAERecord, project: BBAEProject) -> String {
+		let compName = project.getComp (withId: record.compId)?.name ?? "No comp"
+		return BBAETheme.facts ([compName, outputModule (record: record, project: project)])
+	}
+}
 
-            // Record ID
-            Text(store.record.displayId())
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundColor(.primary)
-                .lineLimit(1)
-                .frame(minWidth: 80, alignment: .leading)
+// MARK: - Status dot
 
-            // Template name
-            Text(store.project.getComp(withId: store.record.compId)?.name ?? "Not Set")
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
-                .lineLimit(1)
+struct BBAERecordStatusDot: View {
+	let status: BBAERecord.Status
+	@State private var isPulsing = false
 
-            Spacer()
+	var body: some View {
+		Circle ()
+			.fill (status.dotColor)
+			.frame (width: 8, height: 8)
+			.opacity (status == .rendering && isPulsing ? 0.4 : 1)
+			.onAppear { updatePulse (status) }
+			.onChange (of: status) { updatePulse ($0) }
+	}
 
-            // Status label
-            Text(store.record.status.displayString().uppercased())
-                .font(.system(size: 9, weight: .bold))
-                .tracking(1)
-                .foregroundColor(statusColor(store.record.status))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(statusColor(store.record.status).opacity(0.15))
-                .cornerRadius(6)
+	private func updatePulse (_ status: BBAERecord.Status) {
+		if status == .rendering {
+			withAnimation (.easeInOut (duration: 0.8).repeatForever (autoreverses: true)) { isPulsing = true }
+		} else {
+			withAnimation { isPulsing = false }
+		}
+	}
+}
 
-            // Render toggle
-            UMUIMiniSwitch("", isOn: Binding(
-                get: { isActiveForRendering },
-                set: { val in
-                    isActiveForRendering = val
-                    store.record.status = val ? .toBeRendered : .dontRender
-                    store.commitSilent()
-                }
-            ))
-            .controlSize(.mini)
+// MARK: - Comp picker
 
-            // Quick render button
-            UMUIMiniButton(style: .accent, action: {
-                renderRecord()
-            }) {
-                Image(systemName: "play.fill")
-            }
-            .fixedSize()
+/// Native menu picker for the record comp. Changing it keeps matching field values.
+struct BBAERecordCompPicker: View {
+	@ObservedObject var store: BBAERecordObservable
 
-            // Expand to normal
-            UMUIMiniButton(style: .gray, action: {
-                store.record.displayMode = .normal
-                displayMode = .normal
-                store.commitSilent()
-            }) {
-                Image(systemName: "chevron.down")
-            }
-            .fixedSize()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-    }
+	var body: some View {
+		Picker ("", selection: Binding (
+			get: { store.record.compId ?? "*" },
+			set: { [weak store] val in
+				guard let store else { return }
+				let newId = val == "*" ? nil : val
+				if newId != store.record.compId {
+					store.changeCompId (to: newId)
+				}
+				store.commit ()
+			}
+		)) {
+			Text ("Not Set").tag ("*")
+			Divider ()
+			ForEach (store.project.compList, id: \.id) { comp in
+				Text (comp.name).tag (comp.id)
+			}
+		}
+		.labelsHidden ()
+		.pickerStyle (.menu)
+		.controlSize (.small)
+	}
+}
 
-    // MARK: - Normal Row
+// MARK: - Fields
 
-    private var normalRow: some View {
-        VStack(spacing: 0) {
-            // — Row Header —
-            HStack(spacing: 10) {
+/// All the field rows of a record, in comp order.
+struct BBAERecordFieldsView: View {
+	@ObservedObject var store: BBAERecordObservable
 
-                statusDot(store.record.status)
-                    .frame(width: 10, height: 10)
+	var body: some View {
+		if let template = store.project.getComp (withId: store.record.compId) {
+			let fields = template.fieldList
+			let values = store.record.recordFieldValueList
+			VStack (alignment: .leading, spacing: 6) {
+				ForEach (Array (fields.enumerated ()), id: \.element.id) { index, field in
+					if index < values.count {
+						FieldRowView (field: field,
+									  fieldValue: values[index],
+									  record: store.record,
+									  project: store.project,
+									  onModified: { [weak store] in
+										  store?.commit ()
+									  })
+					}
+				}
+			}
+		} else {
+			Text ("Choose a comp to edit this record's fields.")
+				.font (.system (size: 11))
+				.foregroundColor (.secondary)
+				.frame (maxWidth: .infinity, alignment: .leading)
+				.padding (.vertical, 8)
+		}
+	}
+}
 
-                // Template picker
-                Picker("", selection: Binding(
-                    get: { compId },
-                    set: { val in
-                        compId = val
-                        let newId = val == "*" ? nil : val
-                        if newId != store.record.compId {
-                            store.changeCompId(to: newId)
-                        }
-                        outputModuleText = Self.computeOutputModule(
-                            record: store.record,
-                            project: store.project
-                        )
-                        store.commit()
-                    }
-                )) {
-                    Text("Not Set").tag("*")
-                    Divider()
-                    ForEach(store.project.compList, id: \.id) { comp in
-                        Text(comp.name).tag(comp.id)
-                    }
-                }
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .leading)
+// MARK: - List row
 
-                if !outputModuleText.isEmpty {
-                    Text(outputModuleText)
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
+/// One record in the list. List mode shows a single line; Cards mode also shows the fields inline.
+struct BBAERecordListRow: View {
 
-                Spacer()
+	@ObservedObject var store: BBAERecordObservable
+	@ObservedObject var vc: BBAEProjectVC
+	let list: [BBAERecord]
 
-                // Status label
-                Text(store.record.status.displayString().uppercased())
-                    .font(.system(size: 9, weight: .bold))
-                    .tracking(1)
-                    .foregroundColor(statusColor(store.record.status))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(statusColor(store.record.status).opacity(0.15))
-                    .cornerRadius(6)
+	@State private var isHovered = false
 
-                // Active for rendering toggle
-                UMUIMiniSwitch("Render", isOn: Binding(
-                    get: { isActiveForRendering },
-                    set: { val in
-                        isActiveForRendering = val
-                        store.record.status = val ? .toBeRendered : .dontRender
-                        store.commitSilent()
-                    }
-                ))
-                .controlSize(.mini)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
+	private var record: BBAERecord { store.record }
+	private var isSelected: Bool { vc.selectedRecordIds.contains (record.id) }
 
-            // — Fields —
-            if let template = store.project.getComp(withId: store.record.compId) {
-                VStack(spacing: 2) {
-                    let fields = template.fieldList
-                    let values = store.record.recordFieldValueList
-                    ForEach(Array(fields.enumerated()), id: \.element.id) { index, field in
-                        if index < values.count {
-                            let fieldValue = values[index]
-                            FieldRowView(
-                                field: field,
-                                fieldValue: fieldValue,
-                                record: store.record,
-                                project: store.project,
-                                onModified: {
-                                    store.commit()
-                                }
-                            )
-                            .padding(.horizontal, 14)
-                        }
-                    }
-                }
-                .padding(.bottom, 8)
-            } else {
-                HStack {
-                    Spacer()
-                    Text("No Template Selected")
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
-                    Spacer()
-                }
-                .padding(.vertical, 16)
-            }
+	var body: some View {
+		VStack (alignment: .leading, spacing: 0) {
+			header
+			if record.displayMode == .normal {
+				BBAEHairline ()
+				BBAERecordFieldsView (store: store)
+					.padding (.horizontal, 12)
+					.padding (.vertical, 10)
+			}
+		}
+		.background (RoundedRectangle (cornerRadius: BBAETheme.cardRadius)
+			.fill (isSelected ? Color.accentColor.opacity (0.12)
+				   : (isHovered ? BBAETheme.cardHover : BBAETheme.cardBackground)))
+		.overlay (RoundedRectangle (cornerRadius: BBAETheme.cardRadius)
+			.stroke (isSelected ? Color.accentColor.opacity (0.7) : BBAETheme.hairline, lineWidth: 1))
+		.contentShape (Rectangle ())
+		.simultaneousGesture (TapGesture ().onEnded { [weak vc] in
+			vc?.select (recordId: record.id, in: list)
+		})
+		.onHover { isHovered = $0 }
+		.contextMenu { contextMenu }
+	}
 
-            // — Row Footer —
-            HStack(spacing: 6) {
-                UMUIMiniButton("Save", style: .gray) {
-                    saveToDisk()
-                }
-                .lineLimit(1).fixedSize()
+	private var header: some View {
+		HStack (spacing: 10) {
+			BBAERecordStatusDot (status: record.status)
+			VStack (alignment: .leading, spacing: 1) {
+				Text (record.displayId ())
+					.font (.system (size: 12, weight: .semibold))
+					.lineLimit (1)
+				Text (BBAERecordActions.subtitle (record: record, project: store.project))
+					.font (.system (size: 11))
+					.foregroundColor (.secondary)
+					.lineLimit (1)
+					.truncationMode (.middle)
+			}
+			Spacer (minLength: 8)
+			BBAERecordStatusPill (status: record.status)
+			UMUIMiniSwitch ("", isOn: Binding (
+				get: { record.status != .dontRender },
+				set: { [weak store] val in
+					guard let store else { return }
+					store.record.status = val ? .toBeRendered : .dontRender
+					store.commitSilent ()
+				}))
+				.fixedSize ()
+				.help ("Include this record in Render")
+			UMUIIconButton ("play.fill", help: "Render this record now") { [weak vc] in
+				guard let vc else { return }
+				BBAERecordActions.render (record, project: store.project, vc: vc)
+			}
+			UMUIIconButton (record.displayMode == .normal ? "chevron.up" : "chevron.down",
+							help: record.displayMode == .normal ? "Collapse" : "Show fields") { [weak store] in
+				guard let store else { return }
+				store.record.displayMode = store.record.displayMode == .normal ? .compact : .normal
+				store.commitSilent ()
+			}
+		}
+		.padding (.horizontal, 12)
+		.padding (.vertical, 8)
+	}
 
-                UMUIMiniButton("Reveal", systemImage: "folder", style: .gray) {
-                    revealInFinder()
-                }
-                .lineLimit(1).fixedSize()
+	@ViewBuilder
+	private var contextMenu: some View {
+		Button ("Render Now") { [weak vc] in
+			guard let vc else { return }
+			BBAERecordActions.render (record, project: store.project, vc: vc)
+		}
+		Divider ()
+		Button ("Mark To Render") { [weak vc] in
+			guard let vc else { return }
+			BBAERecordActions.setStatus (targets (vc), .toBeRendered, vc: vc)
+		}
+		Button ("Mark Skip") { [weak vc] in
+			guard let vc else { return }
+			BBAERecordActions.setStatus (targets (vc), .dontRender, vc: vc)
+		}
+		Button ("Mark Rendered") { [weak vc] in
+			guard let vc else { return }
+			BBAERecordActions.setStatus (targets (vc), .rendered, vc: vc)
+		}
+		Divider ()
+		Button ("Save Data to Disk") { [weak vc] in
+			guard let vc else { return }
+			BBAERecordActions.saveToDisk (record, project: store.project, vc: vc)
+		}
+		Button ("Reveal in Finder") {
+			BBAERecordActions.revealInFinder (record, project: store.project)
+		}
+		Button ("Open Comp Template") {
+			BBAERecordActions.openTemplate (record, project: store.project)
+		}
+		Divider ()
+		Button ("Duplicate") { [weak vc] in
+			vc?.duplicateRecordInList (record.id)
+		}
+		Button ("Delete") { [weak vc] in
+			vc?.removeRecordFromList (record.id)
+		}
+	}
 
-                UMUIMiniButton("Template", systemImage: "doc.text", style: .gray) {
-                    goToTemplate()
-                }
-                .lineLimit(1).fixedSize()
-
-                Spacer()
-
-                UMUIMiniButton(style: .gray, action: {
-                    store.record.displayMode = .compact
-                    displayMode = .compact
-                    store.commitSilent()
-                }) {
-                    Image(systemName: "minus.circle")
-                }
-                .lineLimit(1).fixedSize()
-
-                UMUIMiniButton(style: .gray, action: {
-                    vc.duplicateRecordInList(store.record.id)
-                }) {
-                    Image(systemName: "plus.square.on.square")
-                }
-                .lineLimit(1).fixedSize()
-
-                UMUIMiniButton(style: .gray, action: {
-                    vc.removeRecordFromList(store.record.id)
-                }) {
-                    Image(systemName: "trash")
-                }
-                .lineLimit(1).fixedSize()
-
-                UMUIHSpacer(4)
-
-                UMUIMiniButton("Render", systemImage: "play.fill", style: .accent) {
-                    renderRecord()
-                }
-                .lineLimit(1).fixedSize()
-            }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 10)
-        }
-    }
-
-    // MARK: - Actions
-
-    private func renderRecord() {
-        guard store.project.aepFilePresent() else {
-            UMAlert.ok(message: "Alert", informativeText: "After Effects file (AEP) missing.")
-            return
-        }
-        guard let comp = store.project.getComp(withId: store.record.compId) else {
-            UMAlert.ok(message: "Alert", informativeText: "No Comp with this Id")
-            return
-        }
-        guard BBAESettings.shared.aeRenderExists() else {
-            UMAlert.ok(message: "Alert", informativeText: "AERender not present.")
-            return
-        }
-        BBAERenderingVC.showSheet(currentController: vc)
-        Queue.execute { [self] in
-            guard License.licenseValidated else {
-                XMain.execute { BBAERenderingVC.hide() }
-                XMain.execute(after: 0.5) {
-                    UMAlert.ok(message: "Warning", informativeText: "Unlicensed.")
-                }
-                return
-            }
-            store.project.renderedCount = 0
-            if comp.isGroup == true {
-                store.project.toBeRenderedCount = comp.compGroupList?.filter { $0.active }.count ?? 0
-            } else {
-                store.project.toBeRenderedCount = 1
-            }
-            BBAERenderingVC.setTotalCount(store.project.toBeRenderedCount)
-            
-            let record = store.record
-            let project = store.project
-            record.status = .rendering
-            project.notifyUpdate()
-            project.renderRecord(record) { success, error in
-                XMain.execute { BBAERenderingVC.hide() }
-                record.status = success ? .rendered : .toBeRendered
-                XMain.execute { vc.updateLiveData() }
-                if !success {
-                    XMain.execute(after: 0.5) {
-                        UMAlert.ok(message: "After Effects Render Error", informativeText: error)
-                    }
-                }
-            }
-        }
-    }
-
-    private func saveToDisk() {
-        guard let comp = store.project.getComp(withId: store.record.compId) else { return }
-        UMProgressVC_Type0.show(
-            currentController: vc,
-            imgProgressPrefix: "BBAE_Progress_",
-            status: "Saving Data..."
-        )
-        Queue.execute { [self] in
-            store.record.prepareFiles(inProject: store.project, comp: comp)
-            UMProgressVC_Type0.hide()
-        }
-    }
-
-    private func revealInFinder() {
-        let renderFileUrl = store.project.renderFileUrl(store.record, templateGroup: nil, fileExtension: "")
-        fu_showInFinder(renderFileUrl.parent)
-    }
-
-    private func goToTemplate() {
-        BBAETemplateListVC.showWindow(bbaeProject: store.project,
-                                      selectedTemplateId: store.record.compId)
-    }
-
-    // MARK: - Sync
-
-    private func syncState() {
-        let r = store.record
-        compId = r.compId ?? "*"
-        isActiveForRendering = r.status != .dontRender
-        displayMode = r.displayMode
-        outputModuleText = Self.computeOutputModule(record: r, project: store.project)
-    }
-
-    // MARK: - Helpers
-
-    static func computeOutputModule(record: BBAERecord, project: BBAEProject) -> String {
-        guard let template = project.getComp(withId: record.compId) else { return "" }
-        if template.isGroup == true {
-            let t = template.compGroupList?.count ?? 0
-            let nActive = template.compGroupList?.filter { $0.active }.count ?? 0
-            return "Group (\(t) templates, \(nActive) active)"
-        }
-        return template.outputModule() ?? ""
-    }
-
-    private func statusColor(_ status: BBAERecord.Status) -> Color {
-        switch status {
-        case .toBeRendered: return .orange
-        case .dontRender:   return .secondary
-        case .rendering:    return .blue
-        case .rendered:     return .green
-        }
-    }
-
-    @ViewBuilder
-    private func statusDot(_ status: BBAERecord.Status) -> some View {
-        let color = statusColor(status)
-        Circle()
-            .fill(color)
-            .shadow(color: color.opacity(0.6), radius: 4)
-            .scaleEffect((status == .rendering && isPulsing) ? 1.4 : 1.0)
-            .opacity((status == .rendering && isPulsing) ? 0.6 : 1.0)
-            .onAppear {
-                if status == .rendering {
-                    withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
-                        isPulsing = true
-                    }
-                }
-            }
-            .onChange(of: status) { newStatus in
-                if newStatus == .rendering {
-                    withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
-                        isPulsing = true
-                    }
-                } else {
-                    withAnimation {
-                        isPulsing = false
-                    }
-                }
-            }
-    }
-
-    private func backgroundForStatus(_ status: BBAERecord.Status, isHovered: Bool = false) -> Color {
-        let baseColor: Color
-        switch status {
-        case .rendering: baseColor = Color.blue.opacity(0.08)
-        case .rendered:  baseColor = Color.green.opacity(0.06)
-        default:         baseColor = Color(NSColor(deviceWhite: 0.16, alpha: 1))
-        }
-        return isHovered ? baseColor.opacity(0.8) : baseColor
-    }
+	/// The context menu acts on the whole selection when this row is part of it.
+	private func targets (_ vc: BBAEProjectVC) -> [BBAERecord] {
+		isSelected ? vc.selectedRecords : [record]
+	}
 }

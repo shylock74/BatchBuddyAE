@@ -16,356 +16,258 @@ import UMMovie
 
 // MARK: - Field Row Editor
 
+/// One editable field of a record. Label column shared with the inspector (no trailing colons).
 struct FieldRowView: View {
 	let field: BBAECompField
 	let fieldValue: BBAERecordFieldValue
 	let record: BBAERecord
 	let project: BBAEProject
 	let onModified: () -> Void
-	
+
+	private let labelWidth = BBAETheme.inspectorLabelWidth
+
 	var body: some View {
-		VStack(alignment: .leading, spacing: 6) {
-			switch field.type {
-			case .recordId:
-				HStack(spacing: 8) {
-					Text("Record Id:")
-						.font(.system(size: 11))
-						.frame(width: 100, alignment: .leading)
-					
-					UMUITextField(
-						placeholder: "Record ID",
-						value: Binding(
-							get: { fieldValue.textContent ?? "" },
-							set: { val in
-								if val != fieldValue.textContent {
-									fieldValue.textContent = val
-									onModified()
-								}
-							}
-						),
-						size: .small,
-						labelWidth: 0
-					)
-					
-					UMUIMiniButton("Suggest", style: .gray) {
-						fieldValue.textContent = record.suggestedRecordID()
-						onModified()
-					}
-					.lineLimit(1)
-					.fixedSize()
-				}
-				
-			case .text, .longText:
-				if fieldValue.showAsLargeText {
-					VStack(alignment: .leading, spacing: 4) {
-						HStack {
-							Text((field.fieldName) + ":")
-								.font(.system(size: 11))
-							Spacer()
-							UMUIMiniSwitch("Large Text", isOn: Binding(
-								get: { fieldValue.showAsLargeText },
-								set: { val in
-									fieldValue.showAsLargeText = val
-									if val {
-										fieldValue.textContent = fieldValue.textContent?.replace(BBAESettings.shared.carriageReturnString, with: "\n")
-									} else {
-										fieldValue.textContent = fieldValue.textContent?.replace("\n", with: BBAESettings.shared.carriageReturnString)
-									}
-									onModified()
-								}
-							))
-							.controlSize(.mini)
-						}
-						
-						TextEditor(text: Binding(
-							get: { fieldValue.textContent ?? "" },
-							set: { val in
-								if val != fieldValue.textContent {
-									fieldValue.textContent = val
-									onModified()
-								}
-							}
-						))
-						.frame(height: 70)
-						.padding(4)
-						.background(
-							RoundedRectangle(cornerRadius: 4)
-								.stroke(Color.gray.opacity(0.2), lineWidth: 1)
-						)
-					}
-				} else {
-					HStack(spacing: 8) {
-						Text((field.fieldName) + ":")
-							.font(.system(size: 11))
-							.frame(width: 100, alignment: .leading)
-						
-						UMUITextField(
-							placeholder: "",
-							value: Binding(
-								get: { fieldValue.textContent ?? "" },
-								set: { val in
-									if val != fieldValue.textContent {
-										fieldValue.textContent = val
-										onModified()
-									}
-								}
-							),
-							size: .small,
-							labelWidth: 0
-						)
-						.onChange(of: fieldValue.textContent) { newValue in
-							if let nv = newValue, nv.contains("\n") && !fieldValue.showAsLargeText {
-								fieldValue.showAsLargeText = true
-								onModified()
-							}
-						}
-						
-						UMUIMiniSwitch("Large Text", isOn: Binding(
-							get: { fieldValue.showAsLargeText },
-							set: { val in
-								fieldValue.showAsLargeText = val
-								if val {
-									fieldValue.textContent = fieldValue.textContent?.replace(BBAESettings.shared.carriageReturnString, with: "\n")
-								} else {
-									fieldValue.textContent = fieldValue.textContent?.replace("\n", with: BBAESettings.shared.carriageReturnString)
-								}
-								onModified()
-							}
-						))
-						.controlSize(.mini)
+		switch field.type {
+		case .recordId:
+			UMUILabeledRow ("Record ID", labelWidth: labelWidth) {
+				HStack (spacing: 6) {
+					UMUITextField (placeholder: "Record ID", value: textBinding, size: .small, labelWidth: 0)
+					UMUIIconButton ("wand.and.stars", help: "Suggest a record ID") {
+						fieldValue.textContent = record.suggestedRecordID ()
+						onModified ()
 					}
 				}
-				
-			case .numericValue:
-				switch field.numericFieldSettings.appearance {
-				case .field:
-					HStack(spacing: 8) {
-						Text((field.fieldName) + ":")
-							.font(.system(size: 11))
-							.frame(width: 100, alignment: .leading)
-						
-						UMUITextField(
-							placeholder: "0.0",
-							value: Binding(
-								get: {
-									if fieldValue.type() == .text {
-										return fieldValue.textContent ?? ""
-									} else {
-										return fieldValue.valueContentString ?? ""
-									}
-								},
-								set: { val in
-									if fieldValue.type() == .text {
-										fieldValue.textContent = val
-									} else {
-										fieldValue.valueContent = Double(val)
-									}
-									onModified()
-								}
-							),
-							size: .small,
-							labelWidth: 0
-						)
-					}
-					
-				case .slider:
-					HStack(spacing: 8) {
-						Text((field.fieldName) + ":")
-							.font(.system(size: 11))
-							.frame(width: 100, alignment: .leading)
-						
-						UMUISlider(
-							value: Binding(
-								get: { fieldValue.valueContent ?? 0.0 },
-								set: { val in
-									fieldValue.valueContent = val
-									onModified()
-								}
-							),
-							range: (field.numericFieldSettings.minValue)...(field.numericFieldSettings.maxValue),
-							size: .small,
-							labelWidth: 0
-						)
-						
-						Text(String(format: "%.1f", fieldValue.valueContent ?? 0.0))
-							.font(.system(size: 10))
-							.frame(width: 40, alignment: .trailing)
-					}
-					
-				case .stepper:
-					VStack(alignment: .leading, spacing: 4) {
-						HStack {
-							Text((field.fieldName) + ":")
-								.font(.system(size: 11))
-							Spacer()
-							if field.isIterator {
-								UMUIMiniSwitch("Iterator", isOn: Binding(
-									get: { fieldValue.iterator },
-									set: { val in
-										fieldValue.iterator = val
-										onModified()
-									}
-								))
-								.controlSize(.mini)
-							}
-						}
-						
-						HStack {
-							if fieldValue.iterator {
-								Text("\(Int(field.numericFieldSettings.minValue)) -> \(Int(field.numericFieldSettings.maxValue))")
-									.font(.system(size: 11))
-									.foregroundColor(.secondary)
-							} else {
-								Text(String(format: "%.1f", fieldValue.valueContent ?? 0.0))
-									.font(.system(size: 11))
-								
-								Spacer()
-								
-								UMUIMiniButton("- \(field.numericFieldSettings.step.string)", style: .gray) {
-									fieldValue.valueContent = max((fieldValue.valueContent ?? 0) - field.numericFieldSettings.step, field.numericFieldSettings.minValue)
-									onModified()
-								}
-								.lineLimit(1)
-								.fixedSize()
-								
-								UMUIMiniButton("+ \(field.numericFieldSettings.step.string)", style: .gray) {
-									fieldValue.valueContent = min((fieldValue.valueContent ?? 0) + field.numericFieldSettings.step, field.numericFieldSettings.maxValue)
-									onModified()
-								}
-								.lineLimit(1)
-								.fixedSize()
-							}
-						}
+			}
+
+		case .text, .longText:
+			if fieldValue.showAsLargeText {
+				UMUILabeledRow (field.fieldName, labelWidth: labelWidth, alignment: .top) {
+					VStack (alignment: .trailing, spacing: 4) {
+						UMUITextEditor (value: textBinding, size: .small, minHeight: 64, maxHeight: 160)
+						largeTextSwitch
 					}
 				}
-				
-			case .checkBox:
-				HStack(spacing: 8) {
-					Text((field.fieldName) + ":")
-						.font(.system(size: 11))
-						.frame(width: 100, alignment: .leading)
-					
-					UMUIMiniSwitch("", isOn: Binding(
+			} else {
+				UMUILabeledRow (field.fieldName, labelWidth: labelWidth) {
+					HStack (spacing: 6) {
+						UMUITextField (placeholder: "", value: textBinding, size: .small, labelWidth: 0)
+							.onChange (of: fieldValue.textContent) { newValue in
+								if let nv = newValue, nv.contains ("\n") && !fieldValue.showAsLargeText {
+									fieldValue.showAsLargeText = true
+									onModified ()
+								}
+							}
+						largeTextSwitch
+					}
+				}
+			}
+
+		case .numericValue:
+			numericRow
+
+		case .checkBox:
+			UMUILabeledRow (field.fieldName, labelWidth: labelWidth) {
+				HStack {
+					UMUIMiniSwitch ("", isOn: Binding (
 						get: { fieldValue.valueContent == 1 },
 						set: { val in
 							fieldValue.valueContent = val ? 1 : 0
-							onModified()
-						}
-					))
-					.controlSize(.mini)
-					
-					Spacer()
+							onModified ()
+						}))
+						.fixedSize ()
+					Spacer ()
 				}
-				
-			case .colorFill:
-				HStack(spacing: 8) {
-					Text((field.fieldName) + ":")
-						.font(.system(size: 11))
-						.frame(width: 100, alignment: .leading)
-					
-					Picker("", selection: Binding(
+			}
+
+		case .colorFill:
+			UMUILabeledRow (field.fieldName, labelWidth: labelWidth) {
+				HStack (spacing: 8) {
+					colorSwatch
+					Picker ("", selection: Binding (
 						get: { fieldValue.colorId ?? "*" },
 						set: { val in
 							fieldValue.colorId = val == "*" ? nil : val
-							onModified()
-						}
-					)) {
-						Text("Custom").tag("*")
-						ForEach(project.colorList, id: \.id) { colorItem in
-							Text(colorItem.name).tag(colorItem.id)
+							onModified ()
+						})) {
+						Text ("Custom").tag ("*")
+						Divider ()
+						ForEach (project.colorList, id: \.id) { colorItem in
+							Text (colorItem.name).tag (colorItem.id)
 						}
 					}
-					.labelsHidden()
-					.frame(width: 150)
-					
-					if let colorId = fieldValue.colorId,
-					   let projectColor = project.getColor(colorId) {
-						Circle()
-							.fill(Color(projectColor.color.getColor()))
-							.frame(width: 18, height: 18)
-					} else {
-						Circle()
-							.fill(Color.black)
-							.frame(width: 18, height: 18)
-					}
-					
-					Spacer()
+					.labelsHidden ()
+					.pickerStyle (.menu)
+					.controlSize (.small)
+					.frame (maxWidth: 200)
+					Spacer (minLength: 0)
 				}
-				
-			case .image, .video, .audio, .vectorAI:
-				HStack(alignment: .center, spacing: 8) {
-					HStack(spacing: 4) {
-						Image(nsImage: field.type.image)
-							.resizable()
-							.aspectRatio(contentMode: .fit)
-							.frame(width: 14, height: 14)
-						Text((field.fieldName) + ":")
-							.font(.system(size: 11))
-					}
-					.frame(width: 100, alignment: .leading)
-					
-					FileDropPreview(
-						url: fieldValue.url,
-						type: field.type,
-						allowedExtensions: allowedExtensionsForType(field.type)
-					) { newUrl in
+			}
+
+		case .image, .video, .audio, .vectorAI:
+			UMUILabeledRow (field.fieldName, labelWidth: labelWidth, alignment: .top) {
+				VStack (alignment: .leading, spacing: 4) {
+					FileDropPreview (url: fieldValue.url,
+									 type: field.type,
+									 allowedExtensions: allowedExtensionsForType (field.type)) { newUrl in
 						fieldValue.url = newUrl
-						onModified()
+						onModified ()
 						Queue.execute {
-							record.prepareVideos(project: project)
+							record.prepareVideos (project: project)
 						}
 					}
-					
-					VStack(alignment: .leading, spacing: 4) {
-						if fieldValue.url != nil {
-							HStack(alignment: .center, spacing: 6) {
-								Text(fieldValue.url!.lastPathComponent)
-									.font(.system(size: 11))
-									.foregroundColor(.primary)
-									.lineLimit(1)
-									.truncationMode(.middle)
-								
-								Button(action: {
-									if let url = fieldValue.url {
-										fu_showInFinder(url)
-									}
-								}) {
-									Image(systemName: "magnifyingglass")
-										.font(.system(size: 13, weight: .medium))
-										.foregroundColor(.secondary)
-								}
-								.buttonStyle(PlainButtonStyle())
-								.help("Reveal in Finder")
+					HStack (spacing: 4) {
+						Image (nsImage: field.type.image)
+							.resizable ()
+							.aspectRatio (contentMode: .fit)
+							.frame (width: 12, height: 12)
+						if let url = fieldValue.url {
+							Text (url.lastPathComponent)
+								.font (.system (size: 11))
+								.lineLimit (1)
+								.truncationMode (.middle)
+								.help (url.path)
+							Spacer (minLength: 4)
+							UMUIIconButton ("magnifyingglass", help: "Reveal in Finder") {
+								fu_showInFinder (url)
+							}
+							UMUIIconButton ("xmark.circle", help: "Remove file") {
+								fieldValue.url = nil
+								onModified ()
 							}
 						} else {
-							Text("Drag File Here")
-								.font(.system(size: 11))
-								.foregroundColor(.secondary)
-								.lineLimit(1)
+							Text ("Drop a file or click to choose")
+								.font (.system (size: 11))
+								.foregroundColor (.secondary)
+								.lineLimit (1)
+							Spacer (minLength: 0)
 						}
 					}
-					Spacer()
-					
-					if fieldValue.url != nil {
-						Button(action: {
-							fieldValue.url = nil
-							onModified()
-						}) {
-							Image(systemName: "trash")
-								.font(.system(size: 14, weight: .medium))
-								.foregroundColor(.red.opacity(0.8))
+					.frame (maxWidth: 240)
+				}
+			}
+		}
+	}
+
+	// MARK: Pieces
+
+	private var textBinding: Binding<String> {
+		Binding (get: { fieldValue.textContent ?? "" },
+				 set: { val in
+					 if val != fieldValue.textContent {
+						 fieldValue.textContent = val
+						 onModified ()
+					 }
+				 })
+	}
+
+	private var largeTextSwitch: some View {
+		UMUIIconToggle ("text.alignleft", isOn: Binding (
+			get: { fieldValue.showAsLargeText },
+			set: { val in
+				fieldValue.showAsLargeText = val
+				if val {
+					fieldValue.textContent = fieldValue.textContent?.replace (BBAESettings.shared.carriageReturnString, with: "\n")
+				} else {
+					fieldValue.textContent = fieldValue.textContent?.replace ("\n", with: BBAESettings.shared.carriageReturnString)
+				}
+				onModified ()
+			}), help: "Large text (multiple lines)")
+	}
+
+	@ViewBuilder
+	private var colorSwatch: some View {
+		let fill: Color = {
+			if let colorId = fieldValue.colorId, let projectColor = project.getColor (colorId) {
+				return Color (projectColor.color.getColor ())
+			}
+			return Color.black
+		}()
+		RoundedRectangle (cornerRadius: 4)
+			.fill (fill)
+			.frame (width: 18, height: 18)
+			.overlay (RoundedRectangle (cornerRadius: 4).stroke (BBAETheme.hairline, lineWidth: 1))
+	}
+
+	@ViewBuilder
+	private var numericRow: some View {
+		let settings = field.numericFieldSettings
+		switch settings.appearance {
+		case .field:
+			UMUILabeledRow (field.fieldName, labelWidth: labelWidth) {
+				UMUITextField (placeholder: "0.0",
+							   value: Binding (
+								get: {
+									fieldValue.type () == .text
+										? (fieldValue.textContent ?? "")
+										: (fieldValue.valueContentString ?? "")
+								},
+								set: { val in
+									if fieldValue.type () == .text {
+										fieldValue.textContent = val
+									} else {
+										fieldValue.valueContent = Double (val)
+									}
+									onModified ()
+								}),
+							   size: .small,
+							   labelWidth: 0)
+			}
+
+		case .slider:
+			UMUILabeledRow (field.fieldName, labelWidth: labelWidth) {
+				HStack (spacing: 8) {
+					UMUISlider (value: Binding (
+									get: { fieldValue.valueContent ?? 0.0 },
+									set: { val in
+										fieldValue.valueContent = val
+										onModified ()
+									}),
+								range: settings.minValue ... settings.maxValue,
+								size: .small,
+								labelWidth: 0)
+					Text (String (format: "%.1f", fieldValue.valueContent ?? 0.0))
+						.font (.system (size: 11).monospacedDigit ())
+						.frame (width: 44, alignment: .trailing)
+				}
+			}
+
+		case .stepper:
+			UMUILabeledRow (field.fieldName, labelWidth: labelWidth) {
+				HStack (spacing: 6) {
+					if fieldValue.iterator {
+						Text ("\(Int (settings.minValue)) → \(Int (settings.maxValue))")
+							.font (.system (size: 11).monospacedDigit ())
+							.foregroundColor (.secondary)
+					} else {
+						UMUIIconButton ("minus", help: "Decrease by \(settings.step.string)") {
+							fieldValue.valueContent = max ((fieldValue.valueContent ?? 0) - settings.step, settings.minValue)
+							onModified ()
 						}
-						.buttonStyle(PlainButtonStyle())
-						.help("Remove")
-						.padding(.trailing, 4)
+						Text (String (format: "%.1f", fieldValue.valueContent ?? 0.0))
+							.font (.system (size: 11).monospacedDigit ())
+							.frame (minWidth: 44)
+						UMUIIconButton ("plus", help: "Increase by \(settings.step.string)") {
+							fieldValue.valueContent = min ((fieldValue.valueContent ?? 0) + settings.step, settings.maxValue)
+							onModified ()
+						}
+					}
+					Spacer (minLength: 4)
+					if field.isIterator {
+						UMUISmallSwitch ("Iterate", isOn: Binding (
+							get: { fieldValue.iterator },
+							set: { val in
+								fieldValue.iterator = val
+								onModified ()
+							}))
+							.fixedSize ()
+							.help ("Render once for every value from min to max")
 					}
 				}
 			}
 		}
-		.padding(.vertical, 1)
 	}
-	
-	private func allowedExtensionsForType(_ type: BBAECompField.FieldType) -> [String] {
+
+	private func allowedExtensionsForType (_ type: BBAECompField.FieldType) -> [String] {
 		switch type {
 		case .image: return ["png", "jpg", "jpeg", "tif", "tiff", "psd"]
 		case .video: return ["mov", "mp4", "m4v"]
@@ -413,7 +315,7 @@ struct FileDropPreview: View {
 		.clipShape(RoundedRectangle(cornerRadius: 4))
 		.overlay(
 			RoundedRectangle(cornerRadius: 4)
-				.stroke(isTargeted ? Color.accentColor : Color.gray.opacity(0.3), lineWidth: isTargeted ? 2 : 1)
+				.stroke(isTargeted ? Color.accentColor : BBAETheme.hairline, style: StrokeStyle(lineWidth: isTargeted ? 2 : 1, dash: url == nil ? [4, 3] : []))
 		)
 		.onTapGesture {
 			browseFile()

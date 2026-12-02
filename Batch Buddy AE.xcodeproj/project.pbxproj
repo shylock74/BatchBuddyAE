@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		271EF8E48F6D7EB8A056488C /* BBAERecordInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1AD68BC271EF8E48F6D7EB8 /* BBAERecordInspectorView.swift */; };
+		AE685CF1A6E66C0A7626C172 /* BBAETheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0E90616AE685CF1A6E66C0A /* BBAETheme.swift */; };
 		8705E863264AC732005455F5 /* UMMovie.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8705E862264AC732005455F5 /* UMMovie.framework */; };
 		8705E864264AC732005455F5 /* UMMovie.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8705E862264AC732005455F5 /* UMMovie.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		870991A6278EF49A0065772E /* BBAEInstanceRecordIdRow.xib in Resources */ = {isa = PBXBuildFile; fileRef = 870991A5278EF49A0065772E /* BBAEInstanceRecordIdRow.xib */; };
@@ -134,6 +136,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B1AD68BC271EF8E48F6D7EB8 /* BBAERecordInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BBAERecordInspectorView.swift; sourceTree = "<group>"; };
+		A0E90616AE685CF1A6E66C0A /* BBAETheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BBAETheme.swift; sourceTree = "<group>"; };
 		8705E862264AC732005455F5 /* UMMovie.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = UMMovie.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		870991A5278EF49A0065772E /* BBAEInstanceRecordIdRow.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = BBAEInstanceRecordIdRow.xib; sourceTree = "<group>"; };
 		870991A7278EF50D0065772E /* BBAEInstanceRecordIdRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BBAEInstanceRecordIdRow.swift; sourceTree = "<group>"; };
@@ -317,6 +321,7 @@
 				871013DA2626D42500884B79 /* Main.storyboard */,
 				871013F32626E13600884B79 /* BBAERecordItemCell.swift */,
 				871013D62626D42400884B79 /* BBAEProjectVC.swift */,
+				A0E90616AE685CF1A6E66C0A /* BBAETheme.swift */,
 				871013FB2626EAF300884B79 /* BBAEProjectTemplateListCell.swift */,
 				871013F92626EA6A00884B79 /* BBAEProjectTemplateListVC.swift */,
 				8773279E26EDE3BF00319749 /* Color */,
@@ -398,6 +403,7 @@
 				AA0001AA2000000000000002 /* BBAEFieldRowView.swift */,
 				AA0001AA2000000000000003 /* BBAERecordRowView.swift */,
 				AA0001AA2000000000000004 /* BBAERecordListView.swift */,
+				B1AD68BC271EF8E48F6D7EB8 /* BBAERecordInspectorView.swift */,
 			);
 			path = Record;
 			sourceTree = "<group>";
@@ -614,6 +620,7 @@
 				87566C6826B2A5BB0078A413 /* BBAETemplatePanelRow.swift in Sources */,
 				87B62DA0278DCD0800571856 /* BBAETemplateStructureImageAndVideoCell.swift in Sources */,
 				871013D72626D42400884B79 /* BBAEProjectVC.swift in Sources */,
+				AE685CF1A6E66C0A7626C172 /* BBAETheme.swift in Sources */,
 				871013FA2626EA6A00884B79 /* BBAEProjectTemplateListVC.swift in Sources */,
 				870991A8278EF50D0065772E /* BBAEInstanceRecordIdRow.swift in Sources */,
 				87A895A726EA0BDA0013C80D /* BBAETemplateGroupCell.swift in Sources */,
@@ -657,6 +664,7 @@
 				AA0001AA3000000000000002 /* BBAEFieldRowView.swift in Sources */,
 				AA0001AA3000000000000003 /* BBAERecordRowView.swift in Sources */,
 				AA0001AA3000000000000004 /* BBAERecordListView.swift in Sources */,
+				271EF8E48F6D7EB8A056488C /* BBAERecordInspectorView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

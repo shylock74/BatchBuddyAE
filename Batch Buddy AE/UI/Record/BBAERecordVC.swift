@@ -136,7 +136,7 @@ struct BBAERecordWindowView: View {
 					))
 				}
 				
-				let outputText = BBAERecordRowView.computeOutputModule(record: store.record, project: store.project)
+				let outputText = BBAERecordActions.outputModule(record: store.record, project: store.project)
 				if !outputText.isEmpty {
 					HStack {
 						Text(outputText)

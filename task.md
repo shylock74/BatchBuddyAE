@@ -11,17 +11,17 @@ Guide: `_Docs/UI_REDESIGN_PLAN.md`
 - ✅ Build green, push
 
 ## M1 — Design foundation
-- ⏹️ BBAETheme (semantic colors, record status pills, metrics)
-- ⏹️ Shared components: top bar, status bar, sheet footer, sidebar caption
-- ⏹️ Build green, push
+- ✅ BBAETheme (semantic colors, record status pills, metrics)
+- ✅ Shared components: top bar, status bar, sheet footer, sidebar caption
+- ✅ Build green, push
 
 ## M2 — Project window (three columns)
-- ⏹️ Root view: top bar + UMUIThreeColumnSplitView + status bar
-- ⏹️ Sidebar: filters, comps with badges, project items, Add Record
-- ⏹️ Record list: restyled rows, status pills, empty state
-- ⏹️ Inspector: selected record fields, empty state
-- ⏹️ Field rows mapped to UMUIControls
-- ⏹️ Build green, push
+- ✅ Root view: top bar + UMUIThreeColumnSplitView + status bar
+- ✅ Sidebar: filters, comps with badges, project items, Add Record
+- ✅ Record list: restyled rows, status pills, empty state
+- ✅ Inspector: selected record fields, empty state
+- ✅ Field rows mapped to UMUIControls
+- ✅ Build green, push
 
 ## M3 — Template & comp editors
 - ⏹️ Template list / structure cells
