@@ -50,7 +50,7 @@ Guide: `_Docs/UI_REDESIGN_PLAN.md`
 - ✅ Build green, push
 
 ## M7 — Docs & delivery
-- ⏹️ README.md
-- ⏹️ Debug build copied to /Applications/Ulti.Media Builds
-- ⏹️ Launch app
-- ⏹️ Final push
+- ✅ README.md
+- ✅ Debug build copied to /Applications/Ulti.Media Builds
+- ✅ Launch app
+- ✅ Final push
