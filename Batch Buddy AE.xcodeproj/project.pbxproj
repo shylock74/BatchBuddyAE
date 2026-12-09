@@ -29,6 +29,7 @@
 		871014032626FD8D00884B79 /* UMAERender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871014022626FD8D00884B79 /* UMAERender.swift */; };
 		8711EE192FE8271D0078EDCF /* UMUIControls in Frameworks */ = {isa = PBXBuildFile; productRef = 8711EE182FE8271D0078EDCF /* UMUIControls */; };
 		8711EE292FE8271D0078EDCF /* UMCoreTypes in Frameworks */ = {isa = PBXBuildFile; productRef = 8711EE282FE8271D0078EDCF /* UMCoreTypes */; };
+		8711EE2A2FE8271D0078EDCF /* UMCoreTypes in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 8711EE282FE8271D0078EDCF /* UMCoreTypes */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		871267B3278ACDA500E6EAA9 /* BBAEInstanceNumberSliderRow.xib in Resources */ = {isa = PBXBuildFile; fileRef = 871267B2278ACDA500E6EAA9 /* BBAEInstanceNumberSliderRow.xib */; };
 		871267B5278ACEA500E6EAA9 /* BBAEInstanceNumberSliderRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871267B4278ACEA500E6EAA9 /* BBAEInstanceNumberSliderRow.swift */; };
 		871267B7278B226700E6EAA9 /* BBAEInstanceNumberStepperRow.xib in Resources */ = {isa = PBXBuildFile; fileRef = 871267B6278B226700E6EAA9 /* BBAEInstanceNumberStepperRow.xib */; };
@@ -129,6 +130,7 @@
 				871013EF2626D54500884B79 /* UMOmniaFramework.framework in Embed Frameworks */,
 				87DB66B127B112720042F33C /* UMMIH.framework in Embed Frameworks */,
 				872B9E2D2E852F3C00B6B925 /* FPH.framework in Embed Frameworks */,
+				8711EE2A2FE8271D0078EDCF /* UMCoreTypes in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -815,7 +817,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10774.579;
+				CURRENT_PROJECT_VERSION = ;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -827,7 +829,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.8.1;
+				MARKETING_VERSION = 1.8.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "media.ulti.Batch-Buddy-AE";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -852,7 +854,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10774.579;
+				CURRENT_PROJECT_VERSION = ;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -864,7 +866,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.8.1;
+				MARKETING_VERSION = 1.8.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "media.ulti.Batch-Buddy-AE";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
