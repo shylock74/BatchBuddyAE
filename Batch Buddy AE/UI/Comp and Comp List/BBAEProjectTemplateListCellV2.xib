@@ -55,12 +55,14 @@
                 <constraint firstItem="c1C-zn-WGj" firstAttribute="centerY" secondItem="0DI-R6-VNo" secondAttribute="centerY" id="BSf-0z-qCI"/>
                 <constraint firstItem="COQ-xA-tzJ" firstAttribute="leading" secondItem="c1C-zn-WGj" secondAttribute="trailing" constant="12" id="GcW-oo-KZt"/>
                 <constraint firstItem="0DI-R6-VNo" firstAttribute="centerY" secondItem="c22-O7-iKe" secondAttribute="centerY" id="Oib-Kk-Md6"/>
-                <constraint firstAttribute="trailing" secondItem="0DI-R6-VNo" secondAttribute="trailing" constant="12" id="W3d-Ps-K7V"/>
-                <constraint firstItem="c1C-zn-WGj" firstAttribute="leading" secondItem="c22-O7-iKe" secondAttribute="leading" constant="4" id="dt9-A4-TVJ"/>
+                <constraint firstAttribute="trailing" secondItem="0DI-R6-VNo" secondAttribute="trailing" constant="8" id="W3d-Ps-K7V"/>
+                <constraint firstItem="c1C-zn-WGj" firstAttribute="leading" secondItem="c22-O7-iKe" secondAttribute="leading" constant="10" id="dt9-A4-TVJ"/>
                 <constraint firstItem="COQ-xA-tzJ" firstAttribute="centerY" secondItem="0DI-R6-VNo" secondAttribute="centerY" id="vw1-ke-1Rc"/>
             </constraints>
             <connections>
                 <outlet property="lblTemplateName" destination="c1C-zn-WGj" id="cam-B5-XoH"/>
+                <outlet property="btnDuplicate" destination="COQ-xA-tzJ" id="bbD-up-001"/>
+                <outlet property="btnRemove" destination="0DI-R6-VNo" id="bbR-em-002"/>
             </connections>
             <point key="canvasLocation" x="72" y="120"/>
         </customView>

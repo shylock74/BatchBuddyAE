@@ -86,7 +86,7 @@ class BBAETemplateListVC :	UMViewController, ObservableObject {
 	func setupTemplateListTable () {
 		tblCompList?.rowCount = { self.project.compList.count }
 		tblCompList?.cellHeight = { _ in
-			24
+			26
 		}
 		tblCompList?.registerCell (cellId: "BBAEProjectTemplateListCellV2")
 		
@@ -572,8 +572,9 @@ struct BBAETemplateListDetailPane: View {
 	var body: some View {
 		VStack (spacing: 0) {
 			if let comp = vc.currentSelectedComp {
-				ScrollView {
-					VStack (alignment: .leading, spacing: 6) {
+				// No outer ScrollView: the Fields table fills the remaining height and
+				// keeps its own scrolling and drag-to-reorder.
+				VStack (alignment: .leading, spacing: 6) {
 						UMUISubheading ("Comp", topPadding: 0)
 						UMUILabeledRow ("Name", labelWidth: labelWidth) {
 							UMUITextField (placeholder: "Comp name",
@@ -686,13 +687,18 @@ struct BBAETemplateListDetailPane: View {
 							}
 						}
 						
-						HStack {
+						HStack (alignment: .firstTextBaseline) {
 							UMUISubheading ("Fields")
 							Spacer ()
+							if (comp.fieldList.count) > 1 {
+								Text ("Drag a field's icon to reorder")
+									.font (.system (size: 10))
+									.foregroundColor (.secondary)
+							}
 						}
 						if let scrollView = vc.strongScrollViewFieldList {
 							TableViewContainer (scrollView: scrollView)
-								.frame (minHeight: 260)
+								.frame (maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
 								.background (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).fill (BBAETheme.cardBackground))
 								.overlay (RoundedRectangle (cornerRadius: BBAETheme.cardRadius).stroke (BBAETheme.hairline, lineWidth: 1))
 						}
@@ -731,7 +737,6 @@ struct BBAETemplateListDetailPane: View {
 						.padding (.top, 4)
 					}
 					.padding (16)
-				}
 			} else {
 				UMUIEmptyStateView (systemImage: "film.stack",
 									title: "No Comp Selected",
