@@ -169,7 +169,8 @@ struct BBAERecordWindowView: View {
 									project: store.project,
 									onModified: {
 										store.commit()
-									}
+									},
+									refreshToken: store.refreshToken
 								)
 							}
 						}

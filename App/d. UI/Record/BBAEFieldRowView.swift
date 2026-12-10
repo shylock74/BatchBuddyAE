@@ -23,10 +23,17 @@ struct FieldRowView: View {
 	let record: BBAERecord
 	let project: BBAEProject
 	let onModified: () -> Void
+	/// Changes whenever the record or project changes, so rows holding the same model objects still redraw.
+	var refreshToken: UUID? = nil
+
+	/// Local redraw trigger for edits made in this row.
+	@State private var localTick = 0
 
 	private let labelWidth = BBAETheme.inspectorLabelWidth
 
 	var body: some View {
+		let _ = localTick
+		let _ = refreshToken
 		switch field.type {
 		case .recordId:
 			UMUILabeledRow ("Record ID", labelWidth: labelWidth) {
@@ -43,7 +50,7 @@ struct FieldRowView: View {
 			if fieldValue.showAsLargeText {
 				UMUILabeledRow (field.fieldName, labelWidth: labelWidth, alignment: .top) {
 					VStack (alignment: .trailing, spacing: 4) {
-						UMUITextEditor (value: textBinding, size: .small, minHeight: 64, maxHeight: 160)
+						BBAEAutoGrowTextEditor (text: textBinding)
 						largeTextSwitch
 					}
 				}
@@ -87,6 +94,7 @@ struct FieldRowView: View {
 						get: { fieldValue.colorId ?? "*" },
 						set: { val in
 							fieldValue.colorId = val == "*" ? nil : val
+							localTick += 1
 							onModified ()
 						})) {
 						Text ("Custom").tag ("*")
@@ -95,6 +103,8 @@ struct FieldRowView: View {
 							Text (colorItem.name).tag (colorItem.id)
 						}
 					}
+					// The menu-style picker caches its items: rebuild it when the project's colors change.
+					.id (colorListSignature)
 					.labelsHidden ()
 					.pickerStyle (.menu)
 					.controlSize (.small)
@@ -165,13 +175,18 @@ struct FieldRowView: View {
 			get: { fieldValue.showAsLargeText },
 			set: { val in
 				fieldValue.showAsLargeText = val
+				localTick += 1
 				if val {
 					fieldValue.textContent = fieldValue.textContent?.replace (BBAESettings.shared.carriageReturnString, with: "\n")
 				} else {
 					fieldValue.textContent = fieldValue.textContent?.replace ("\n", with: BBAESettings.shared.carriageReturnString)
 				}
 				onModified ()
-			}), help: "Large text (multiple lines)")
+			}), help: "Multi-line text: switch between a single-line field and a text box that grows with its content")
+	}
+
+	private var colorListSignature: String {
+		project.colorList.map { "\($0.id)|\($0.name)" }.joined (separator: ";")
 	}
 
 	@ViewBuilder
@@ -275,6 +290,50 @@ struct FieldRowView: View {
 		case .vectorAI: return ["ai"]
 		default: return []
 		}
+	}
+}
+
+// MARK: - Auto-growing text editor
+
+/// A text box as tall as its content: no fixed maximum, so long texts never scroll inside the field.
+struct BBAEAutoGrowTextEditor: View {
+	@Binding var text: String
+	var minHeight: CGFloat = 36
+
+	@State private var contentHeight: CGFloat = 36
+
+	var body: some View {
+		UMUITextEditor (value: $text, size: .small, minHeight: contentHeight, maxHeight: contentHeight)
+			.background (alignment: .topLeading) {
+				// Invisible copy of the text, laid out like the editor's, to measure the height it needs.
+				Text (measuredText)
+					.font (.caption)
+					.padding (.horizontal, 9)
+					.fixedSize (horizontal: false, vertical: true)
+					.frame (maxWidth: .infinity, alignment: .leading)
+					.hidden ()
+					.background (GeometryReader { proxy in
+						Color.clear.preference (key: BBAETextHeightKey.self, value: proxy.size.height)
+					})
+			}
+			.onPreferenceChange (BBAETextHeightKey.self) { measured in
+				let height = max (minHeight, ceil (measured) + 8)
+				if abs (height - contentHeight) > 0.5 {
+					contentHeight = height
+				}
+			}
+	}
+
+	private var measuredText: String {
+		if text.isEmpty { return " " }
+		return text.hasSuffix ("\n") ? text + " " : text
+	}
+}
+
+private struct BBAETextHeightKey: PreferenceKey {
+	static var defaultValue: CGFloat = 0
+	static func reduce (value: inout CGFloat, nextValue: () -> CGFloat) {
+		value = max (value, nextValue ())
 	}
 }
 

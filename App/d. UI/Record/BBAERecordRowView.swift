@@ -182,7 +182,8 @@ struct BBAERecordFieldsView: View {
 									  project: store.project,
 									  onModified: { [weak store] in
 										  store?.commit ()
-									  })
+									  },
+									  refreshToken: store.refreshToken)
 					}
 				}
 			}

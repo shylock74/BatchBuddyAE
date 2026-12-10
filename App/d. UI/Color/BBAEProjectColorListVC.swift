@@ -193,7 +193,7 @@ struct ColorListRow: View {
 						colorName = val
 						colorItem.name = val
 						bbaeProject.saveColorFile(customAEProjectUrl: nil)
-						bbaeProject.save()
+						bbaeProject.notifyUpdate() // saves and refreshes open records
 					}
 				),
 				size: .small,
@@ -208,7 +208,7 @@ struct ColorListRow: View {
 					colorVal = val
 					colorItem.color = UMColor(val.nsColor)
 					bbaeProject.saveColorFile(customAEProjectUrl: nil)
-					bbaeProject.save()
+					bbaeProject.notifyUpdate() // saves and refreshes open records
 				}
 			))
 			.labelsHidden()
