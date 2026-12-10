@@ -157,6 +157,11 @@ class BBAETemplateListVC :	UMViewController, ObservableObject {
 															  comp: currentSelectedTemplate,
 															  project: project,
 															  delegate: self)
+				if let cell {
+					BBAEReorderGrip.install (in: cell, table: table) { [weak self] from, to in
+						self?.tblCompFieldList?.sortCallback? (from, to)
+					}
+				}
 				return cell
 			}
 			return nil
@@ -691,7 +696,7 @@ struct BBAETemplateListDetailPane: View {
 							UMUISubheading ("Fields")
 							Spacer ()
 							if (comp.fieldList.count) > 1 {
-								Text ("Drag a field's icon to reorder")
+								Text ("Drag a field by its icon to reorder")
 									.font (.system (size: 10))
 									.foregroundColor (.secondary)
 							}
@@ -749,6 +754,118 @@ struct BBAETemplateListDetailPane: View {
 			}
 		}
 		.background (BBAETheme.contentBackground)
+	}
+}
+
+// MARK: - Reorder grip
+
+/// Turns a row's type icon into a drag handle. The icon is an NSImageView, which keeps
+/// the mouse-down for itself, so NSTableView never starts its own row drag from there.
+/// The grip tracks the drag itself and reports `(from, toOffset)` like `Array.move`.
+final class BBAEReorderGrip: NSView {
+	
+	static let gripId = NSUserInterfaceItemIdentifier ("bbae.reorderGrip")
+	
+	weak var table: NSTableView?
+	var onMove: ((Int, Int) -> Void)?
+	private var indicator: NSView?
+	
+	static func install (in cell: NSView,
+						 table: NSTableView,
+						 onMove: @escaping (Int, Int) -> Void) {
+		let grip: BBAEReorderGrip
+		if let existing = cell.subviews.first (where: { $0.identifier == gripId }) as? BBAEReorderGrip {
+			grip = existing
+		} else {
+			guard let icon = firstLeadingImageView (in: cell) else { return }
+			grip = BBAEReorderGrip ()
+			grip.identifier = gripId
+			grip.toolTip = "Drag to reorder"
+			let frame = icon.convert (icon.bounds, to: cell).insetBy (dx: -6, dy: -6)
+			grip.frame = frame
+			grip.autoresizingMask = [.maxXMargin, .minYMargin, .maxYMargin]
+			cell.addSubview (grip, positioned: .above, relativeTo: nil)
+		}
+		grip.table = table
+		grip.onMove = onMove
+	}
+	
+	private static func firstLeadingImageView (in view: NSView) -> NSImageView? {
+		for sub in view.subviews {
+			if let image = sub as? NSImageView,
+			   image.convert (image.bounds, to: view).minX < 60 {
+				return image
+			}
+			if !(sub is NSControl),
+			   let found = firstLeadingImageView (in: sub) {
+				return found
+			}
+		}
+		return nil
+	}
+	
+	override func resetCursorRects () {
+		addCursorRect (bounds, cursor: .openHand)
+	}
+	
+	override func acceptsFirstMouse (for event: NSEvent?) -> Bool { true }
+	
+	override func mouseDown (with event: NSEvent) {
+		guard let table, let window else { return }
+		let fromRow = table.row (for: self)
+		guard fromRow >= 0 else { return }
+		NSCursor.closedHand.push ()
+		defer {
+			NSCursor.pop ()
+			indicator?.removeFromSuperview ()
+			indicator = nil
+		}
+		var toOffset: Int? = nil
+		while let next = window.nextEvent (matching: [.leftMouseDragged, .leftMouseUp]) {
+			if next.type == .leftMouseUp { break }
+			table.autoscroll (with: next)
+			toOffset = dropOffset (for: next, in: table)
+			showIndicator (at: toOffset, in: table)
+		}
+		guard let toOffset,
+			  toOffset != fromRow,
+			  toOffset != fromRow + 1 else { return }
+		onMove? (fromRow, toOffset)
+	}
+	
+	/// Insertion offset (0...numberOfRows) under the pointer: above a row's middle
+	/// goes before it, below goes after it.
+	private func dropOffset (for event: NSEvent, in table: NSTableView) -> Int {
+		let point = table.convert (event.locationInWindow, from: nil)
+		let row = table.row (at: point)
+		if row < 0 {
+			return point.y < 0 ? 0 : table.numberOfRows
+		}
+		let rect = table.rect (ofRow: row)
+		let isLowerHalf = table.isFlipped ? point.y > rect.midY : point.y < rect.midY
+		return isLowerHalf ? row + 1 : row
+	}
+	
+	private func showIndicator (at offset: Int?, in table: NSTableView) {
+		guard let offset else { return }
+		let y: CGFloat
+		if offset < table.numberOfRows {
+			y = table.rect (ofRow: offset).minY
+		} else if table.numberOfRows > 0 {
+			y = table.rect (ofRow: table.numberOfRows - 1).maxY
+		} else {
+			y = 0
+		}
+		let line = indicator ?? {
+			let view = NSView ()
+			view.wantsLayer = true
+			view.layer?.backgroundColor = (NSColor (named: "AccentColor") ?? .controlAccentColor).cgColor
+			view.layer?.cornerRadius = 1
+			table.addSubview (view)
+			indicator = view
+			return view
+		} ()
+		line.frame = NSRect (x: 8, y: y - 1, width: table.bounds.width - 16, height: 2)
 	}
 }
 
