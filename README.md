@@ -36,8 +36,27 @@ A top bar holds search, the view mode and **Render**. The status bar shows count
 
 ## UI
 
-AppKit windows host SwiftUI content built on UMUIControls. The UI is dark-first with a single lavender accent. Shared tokens and components are in `Batch Buddy AE/UI/BBAETheme.swift`. The design notes are in `_Docs/UI_REDESIGN_PLAN.md`.
+AppKit windows host SwiftUI content built on UMUIControls. The UI is dark-first with a single lavender accent. Shared tokens and components are in `App/d. UI/_Custom Components/BBAETheme.swift`. The design notes are in `_Docs/UI_REDESIGN_PLAN.md`.
 
 ## Build
 
 Open `Batch Buddy AE.xcworkspace` and build the `Batch Buddy AE` scheme.
+
+## Source layout
+
+The app target uses an Xcode 16 synchronized folder: every file in `App/` is part of the target automatically, with no per-file entries in the project.
+
+```text
+App/
+├── Assets [GFX]/        Asset catalog and app icon
+├── b. Business Logic/   AppDelegate, Models, AERender
+├── c. View Models/      Observable state holders
+├── d. UI/               Windows and views, by area
+│   └── _Custom Components/  BBAETheme (shared tokens and components)
+├── u. Utils/
+├── z. Preloaded Data/   After Effects expression templates, AESave.scpt
+└── Config/              Info.plist, entitlements
+```
+
+Files excluded from the target are listed in the folder's exceptions in the project (Info.plist, entitlements, unused legacy files, `AppIcon.icon`).
+Two files live outside the repository and are referenced from the **External** group: `../MailTemplate.txt` and `../Frameworkone/UMAERender/UMAERender.swift`.
